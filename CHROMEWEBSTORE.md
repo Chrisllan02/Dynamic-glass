@@ -18,7 +18,7 @@ Cada uma funciona sozinha e tem o seu próprio cadastro na loja. Uma não depend
 1. Conta de desenvolvedor da Chrome Web Store (taxa única cobrada pelo Google) com verificação em duas etapas.
 2. E-mail de contato, que fica público na página da extensão.
 3. Endereço público com a política de privacidade. O texto está em `PRIVACIDADE.md`.
-4. Enviar as imagens: pelo menos uma captura de 1280x800 por extensão (obrigatória) e o bloco promocional de 440x280 (recomendado). Já estão prontas, tiradas do produto real, em `loja/ilha` e `loja/nova-aba`.
+4. Enviar as imagens: pelo menos uma captura de 1280x800 por extensão (obrigatória) e o bloco promocional de 440x280 (recomendado). Já estão prontas, tiradas do produto real, em `loja/ilha` e `loja/nova-aba`. Os dois pacotes da versão 2.0.0, prontos para enviar, estão em `loja/pacotes`.
 5. Conferir o nome escolhido. Não use "Dynamic Island" no nome nem na descrição: é marca registrada da Apple.
 
 ## O que o revisor ainda pode questionar
