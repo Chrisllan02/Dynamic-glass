@@ -4,6 +4,8 @@ import { GlassCard } from './GlassCard';
 import { storage, STORAGE_KEYS } from '../services/storageService';
 import { Reminder } from '../types';
 
+declare var chrome: any;
+
 interface RemindersWidgetProps {
   isDarkMode: boolean;
   focusMode?: boolean;
@@ -24,11 +26,19 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
       if (saved) setReminders(saved);
     };
     loadReminders();
+
+    const handleStorageChange = (changes: any) => {
+      if (changes[STORAGE_KEYS.REMINDERS_DATA]) setReminders(changes[STORAGE_KEYS.REMINDERS_DATA].newValue || []);
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      chrome.storage.onChanged.addListener(handleStorageChange);
+      return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+    }
   }, []);
 
-  const saveReminders = (updated: Reminder[]) => {
-    setReminders(updated);
-    storage.set(STORAGE_KEYS.REMINDERS_DATA, updated);
+  const saveReminders = async (change: (fresh: Reminder[]) => Reminder[]) => {
+    setReminders(await storage.update<Reminder[]>(STORAGE_KEYS.REMINDERS_DATA, fresh => change(fresh || [])));
   };
 
   const handleAdd = (e: React.FormEvent) => {
@@ -42,18 +52,16 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
       createdAt: Date.now()
     };
     
-    saveReminders([...reminders, item]);
+    saveReminders(fresh => [...fresh, item]);
     setNewReminder('');
   };
 
   const toggleReminder = (id: string) => {
-    const updated = reminders.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
-    saveReminders(updated);
+    saveReminders(fresh => fresh.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
   };
 
   const deleteReminder = (id: string) => {
-    const updated = reminders.filter(t => t.id !== id);
-    saveReminders(updated);
+    saveReminders(fresh => fresh.filter(t => t.id !== id));
   };
 
   const textPrimary = isDarkMode ? 'text-white' : 'text-slate-800';
@@ -95,13 +103,13 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                          </div>
                          {expanded && (
                              <div className={`overflow-hidden transition-all duration-500 ${expanded ? 'max-h-10 opacity-100' : 'max-h-0 opacity-0'}`}>
-                                <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>
+                                <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>
                                     {activeCount} pendentes
                                 </span>
                              </div>
                          )}
                          {!expanded && (
-                             <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>
+                             <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>
                                  Alertas
                              </span>
                          )}
@@ -137,10 +145,10 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                                         }
                                     `}
                                 >
-                                    <button 
+                                    <button aria-label="Concluir lembrete" 
                                         onClick={() => toggleReminder(item.id)}
                                         className={`
-                                            w-4 h-4 rounded-full border flex items-center justify-center transition-all duration-300
+                                            relative after:absolute after:content-[''] after:-inset-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 w-4 h-4 rounded-full border flex items-center justify-center transition-all duration-300
                                             ${item.completed 
                                                 ? 'bg-yellow-500 border-yellow-500 scale-110' 
                                                 : `border-current opacity-60 hover:opacity-100 hover:border-yellow-400`
@@ -154,9 +162,9 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                                     <span className={`text-sm flex-1 leading-tight transition-all duration-300 ${item.completed ? textCompleted : textPrimary}`}>
                                         {item.text}
                                     </span>
-                                    <button 
+                                    <button aria-label="Excluir lembrete" 
                                         onClick={() => deleteReminder(item.id)}
-                                        className={`opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity`}
+                                        className={`w-7 h-7 -my-1 -mr-1 shrink-0 flex items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity`}
                                     >
                                          <span className="material-symbols-outlined !text-[16px]">delete</span>
                                     </button>
@@ -168,15 +176,17 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                     <form onSubmit={handleAdd} className="flex gap-2">
                         <input 
                             type="text"
+                            aria-label="Novo lembrete"
                             value={newReminder}
                             onChange={(e) => setNewReminder(e.target.value)}
                             placeholder="Novo lembrete..."
-                            className={`flex-1 px-3 py-2 rounded-lg text-xs outline-none transition-colors ${inputBg}`}
+                            className={`flex-1 px-3 py-2 rounded-lg text-xs outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${inputBg}`}
                         />
                         <button 
+                            aria-label="Adicionar lembrete"
                             type="submit"
                             disabled={!newReminder.trim()}
-                            className={`px-3 rounded-lg transition-colors disabled:opacity-30 flex items-center justify-center ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}
+                            className={`min-w-[40px] px-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 transition-colors disabled:opacity-30 flex items-center justify-center ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}
                         >
                              <span className="material-symbols-outlined !text-[16px]">add</span>
                         </button>

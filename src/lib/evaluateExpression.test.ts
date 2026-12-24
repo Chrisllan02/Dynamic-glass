@@ -11,7 +11,7 @@ describe('evaluateExpression', () => {
   });
 
   it('soma decimais', () => {
-    expect(evaluateExpression('0.1+0.2')).toBeCloseTo(0.3);
+    expect(evaluateExpression('0.1+0.2')).toBe(0.3);
   });
 
   it('aceita menos unário no início e após operador', () => {
@@ -48,5 +48,24 @@ describe('evaluateExpression', () => {
 
   it('rejeita número malformado', () => {
     expect(() => evaluateExpression('1.2.3+1')).toThrow();
+  });
+
+  it('trata porcentagem como calculadora de bolso', () => {
+    expect(evaluateExpression('50%')).toBe(0.5);
+    expect(evaluateExpression('200+10%')).toBe(220);
+    expect(evaluateExpression('200-10%')).toBe(180);
+    expect(evaluateExpression('200*10%')).toBe(20);
+    expect(evaluateExpression('200/10%')).toBe(2000);
+  });
+
+  it('aplica a porcentagem sobre o acumulado anterior', () => {
+    expect(evaluateExpression('100+100+10%')).toBe(220);
+  });
+
+  it('rejeita porcentagem malformada e divisão por zero percentual', () => {
+    expect(() => evaluateExpression('%')).toThrow();
+    expect(() => evaluateExpression('5%%')).toThrow();
+    expect(() => evaluateExpression('5%5')).toThrow();
+    expect(() => evaluateExpression('1/0%')).toThrow();
   });
 });

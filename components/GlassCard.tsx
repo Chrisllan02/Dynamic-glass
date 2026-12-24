@@ -18,7 +18,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   isDarkMode = true,
   variant = 'base'
 }) => {
-  const baseClasses = "relative overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.25,0.1,0.25,1)]";
+  const baseClasses = "relative overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none";
   
   let bgClasses = "";
   let borderClasses = "";
@@ -54,7 +54,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   }
 
   const interactiveClasses = interactive 
-    ? "hover:scale-[1.02] hover:-translate-y-1 active:scale-[0.98] cursor-pointer" 
+    ? "hover:scale-[1.02] hover:-translate-y-1 active:scale-[0.98] cursor-pointer motion-reduce:hover:scale-100 motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100" 
     : "";
 
   return (

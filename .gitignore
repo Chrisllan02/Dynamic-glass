@@ -25,4 +25,6 @@ dist-ssr
 .env
 .env.*
 *.zip
+!loja/pacotes/*.zip
 .claude/
+release

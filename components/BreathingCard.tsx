@@ -9,19 +9,18 @@ export const BreathingCard: React.FC<BreathingCardProps> = ({ isDarkMode }) => {
   const [phase, setPhase] = useState<'Inspire' | 'Segure' | 'Expire'>('Inspire');
 
   useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
     const cycle = () => {
       setPhase('Inspire');
-      setTimeout(() => {
-        setPhase('Segure');
-        setTimeout(() => {
-          setPhase('Expire');
-        }, 2000);
-      }, 4000);
+      timers = [
+        setTimeout(() => setPhase('Segure'), 4000),
+        setTimeout(() => setPhase('Expire'), 6000),
+        setTimeout(cycle, 10000)
+      ];
     };
 
     cycle();
-    const interval = setInterval(cycle, 10000);
-    return () => clearInterval(interval);
+    return () => timers.forEach(clearTimeout);
   }, []);
 
   const textColor = isDarkMode ? "text-white/90" : "text-slate-700";
@@ -31,7 +30,7 @@ export const BreathingCard: React.FC<BreathingCardProps> = ({ isDarkMode }) => {
     <div className="flex items-center justify-center h-full w-full gap-4 animate-[fadeIn_0.5s]">
        <div className="relative flex items-center justify-center w-14 h-14 flex-shrink-0">
           <div className={`
-            absolute inset-0 rounded-full border-2 transition-all duration-[4000ms] ease-in-out
+            absolute inset-0 rounded-full border-2 transition-all motion-reduce:transition-none duration-[4000ms] ease-in-out
             ${circleColor}
             ${phase === 'Inspire' ? 'scale-150 opacity-100' : phase === 'Segure' ? 'scale-150 opacity-80' : 'scale-75 opacity-50'}
           `}></div>
@@ -39,7 +38,7 @@ export const BreathingCard: React.FC<BreathingCardProps> = ({ isDarkMode }) => {
        </div>
 
        <div className="flex flex-col items-start min-w-[80px]">
-          <span className={`text-[10px] font-bold uppercase tracking-widest opacity-50 ${textColor}`}>
+          <span className={`text-[11px] font-bold uppercase tracking-widest opacity-80 ${textColor}`}>
             Respire
           </span>
           <span className={`text-xl font-medium transition-all duration-500 ${textColor}`}>

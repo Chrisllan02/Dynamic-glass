@@ -32,7 +32,7 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
       };
       window.addEventListener('lumina-command' as any, handleCommand as any);
       return () => window.removeEventListener('lumina-command' as any, handleCommand as any);
-  }, [activeSound]);
+  }, [activeSound, volume]);
 
   useEffect(() => {
       window.dispatchEvent(new CustomEvent('lumina-update', {
@@ -51,6 +51,24 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
   const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
   const waveLfoRef = useRef<OscillatorNode | null>(null);
   const waveGainRef = useRef<GainNode | null>(null);
+
+  const stopTimerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  const releaseNodes = () => {
+    clearTimeout(stopTimerRef.current);
+    for (const ref of [sourceNodeRef, waveLfoRef]) {
+        try { ref.current?.stop(); ref.current?.disconnect(); } catch {}
+        ref.current = null;
+    }
+    waveGainRef.current?.disconnect();
+    waveGainRef.current = null;
+  };
+
+  useEffect(() => () => {
+    releaseNodes();
+    audioCtxRef.current?.close();
+    audioCtxRef.current = null;
+  }, []);
 
   const initAudio = () => {
     if (!audioCtxRef.current) {
@@ -112,20 +130,8 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
         masterGainRef.current.gain.setValueAtTime(masterGainRef.current.gain.value, now);
         masterGainRef.current.gain.linearRampToValueAtTime(0, now + 0.5);
     }
-    setTimeout(() => {
-        if (sourceNodeRef.current) {
-            try { sourceNodeRef.current.stop(); sourceNodeRef.current.disconnect(); } catch (e) {}
-            sourceNodeRef.current = null;
-        }
-        if (waveLfoRef.current) {
-            try { waveLfoRef.current.stop(); waveLfoRef.current.disconnect(); } catch (e) {}
-            waveLfoRef.current = null;
-        }
-        if (waveGainRef.current) {
-            try { waveGainRef.current.disconnect(); } catch(e) {}
-            waveGainRef.current = null;
-        }
-    }, 500);
+    clearTimeout(stopTimerRef.current);
+    stopTimerRef.current = setTimeout(releaseNodes, 500);
     setActiveSound('off');
   };
 
@@ -134,7 +140,7 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
     const ctx = audioCtxRef.current;
     if (!ctx || !masterGainRef.current) return;
     if (activeSound === type) { stopSound(); return; }
-    if (activeSound !== 'off') { if (sourceNodeRef.current) try { sourceNodeRef.current.stop(); } catch(e){} }
+    releaseNodes();
     masterGainRef.current.gain.setValueAtTime(0, ctx.currentTime);
     masterGainRef.current.gain.linearRampToValueAtTime(volume, ctx.currentTime + 1);
     let buffer: AudioBuffer | null = null;
@@ -193,15 +199,15 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
   const renderControls = () => (
       <div className="flex flex-col gap-6 w-full">
           <div className="grid grid-cols-3 gap-3">
-              <button onClick={(e) => { e.stopPropagation(); playSound('brown'); }} className={`py-3 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'brown' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('brown'); }} aria-pressed={activeSound === 'brown'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'brown' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">graphic_eq</span>
                   <span>Foco</span>
               </button>
-              <button onClick={(e) => { e.stopPropagation(); playSound('pink'); }} className={`py-3 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'pink' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('pink'); }} aria-pressed={activeSound === 'pink'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'pink' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">water_drop</span>
                   <span>Chuva</span>
               </button>
-              <button onClick={(e) => { e.stopPropagation(); playSound('waves'); }} className={`py-3 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'waves' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('waves'); }} aria-pressed={activeSound === 'waves'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'waves' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">waves</span>
                   <span>Ondas</span>
               </button>
@@ -212,7 +218,8 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
                 <span className={`material-symbols-outlined volume-icon ${textSecondary}`}>volume_up</span>
                 <input 
                     type="range" 
-                    className="level" 
+                    className="level focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400" 
+                    aria-label="Volume"
                     min="0" 
                     max="1" 
                     step="0.01" 
@@ -244,12 +251,12 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
                         <div className="flex flex-col justify-center">
                             <span className={`text-sm font-medium leading-none ${textPrimary}`}>Sons</span>
                              {expanded && (
-                                <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>
+                                <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>
                                     {activeSound === 'off' ? 'Silêncio' : activeSound === 'brown' ? 'Ruído Marrom' : activeSound === 'pink' ? 'Chuva' : 'Ondas'}
                                 </span>
                              )}
                              {!expanded && (
-                                <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>Foco & Relaxamento</span>
+                                <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>Foco & Relaxamento</span>
                              )}
                         </div>
                     </div>

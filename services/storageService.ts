@@ -41,93 +41,145 @@ export const STORAGE_KEYS = {
   FOCUS_SUBTASKS: 'lumina_focus_subtasks',
   TIMER_STATE: 'lumina_timer_state_v1',
 
-  TOUR_COMPLETED: 'lumina_tour_completed_v2',
-  
-  LAST_ISLAND_APP: 'lumina_last_island_app'
+  TOUR_COMPLETED: 'lumina_tour_completed_v2'
 };
 
 const isExtension = typeof chrome !== 'undefined' && !!chrome.storage;
 
-const LOCAL_ONLY_KEYS = [
-    STORAGE_KEYS.BACKGROUND_IMAGE,
-    STORAGE_KEYS.NOTES_CONTENT,
-    STORAGE_KEYS.TODO_TASKS,
-    STORAGE_KEYS.CALENDAR_EVENTS,
-    STORAGE_KEYS.QUOTE_CACHE,
-    STORAGE_KEYS.HOROSCOPE_CACHE,
-    STORAGE_KEYS.TECH_FACT_CACHE,
-    STORAGE_KEYS.TIMER_STATE,
-    STORAGE_KEYS.LAST_ISLAND_APP,
-    STORAGE_KEYS.USER_API_KEY
+const SYNC_KEYS: string[] = [
+    STORAGE_KEYS.THEME,
+    STORAGE_KEYS.DARK_MODE,
+    STORAGE_KEYS.ANIMATION,
+    STORAGE_KEYS.UI_SOUNDS,
+    STORAGE_KEYS.SHOW_LINKS,
+    STORAGE_KEYS.REDUCE_MOTION,
+    STORAGE_KEYS.GLASS_BLUR,
+    STORAGE_KEYS.ONBOARDING_COMPLETED,
+    STORAGE_KEYS.TOUR_COMPLETED,
+    STORAGE_KEYS.MODULE_CONFIG,
+    STORAGE_KEYS.ISLAND_CONFIG,
+    STORAGE_KEYS.CLOCK_CONFIG,
+    STORAGE_KEYS.LAYOUT_CONFIG
 ];
+
+const read = (area: any, key: string): Promise<any> =>
+    new Promise((resolve) => {
+        try {
+            area.get([key], (result: any) => {
+                if (chrome.runtime.lastError) resolve(undefined);
+                else resolve(result?.[key]);
+            });
+        } catch {
+            resolve(undefined);
+        }
+    });
+
+const write = (area: any, key: string, value: any): Promise<boolean> =>
+    new Promise((resolve) => {
+        try {
+            area.set({ [key]: value }, () => resolve(!chrome.runtime.lastError));
+        } catch {
+            resolve(false);
+        }
+    });
+
+const erase = (area: any, key: string): Promise<void> =>
+    new Promise((resolve) => {
+        try {
+            area.remove(key, () => {
+                void chrome.runtime.lastError;
+                resolve();
+            });
+        } catch {
+            resolve();
+        }
+    });
+
+const fixModes = <T>(key: string, value: T): T => {
+    const config = value as any;
+    return key === STORAGE_KEYS.MODULE_CONFIG && config?.weather === 'carousel' ? { ...config, weather: 'widget' } : value;
+};
+
+const MIGRATION_FLAG = 'lumina_migrated_v2';
+
+let migration: Promise<void> | null = null;
+
+const readMany = (area: any, keys: string[]): Promise<Record<string, any> | null> =>
+    new Promise((resolve) => {
+        try {
+            area.get(keys, (result: any) => resolve(chrome.runtime.lastError ? null : result || {}));
+        } catch {
+            resolve(null);
+        }
+    });
+
+const runMigration = async (): Promise<void> => {
+    const state = await readMany(chrome.storage.local, [MIGRATION_FLAG]);
+    if (!state || state[MIGRATION_FLAG]) return;
+    const moved = Object.values(STORAGE_KEYS).filter(k => !SYNC_KEYS.includes(k));
+    const synced = await readMany(chrome.storage.sync, moved);
+    if (!synced) return;
+    let complete = true;
+    for (const [key, value] of Object.entries(synced)) {
+        if (!(await write(chrome.storage.local, key, value))) complete = false;
+        else if (key === STORAGE_KEYS.USER_API_KEY) await erase(chrome.storage.sync, key);
+    }
+    if (complete) await write(chrome.storage.local, MIGRATION_FLAG, true);
+};
+
+const migrate = (): Promise<void> => (migration ??= runMigration());
+
+const queues: Record<string, Promise<unknown>> = {};
 
 export const storage = {
   get: async <T>(key: string): Promise<T | null> => {
     if (isExtension) {
-      return new Promise((resolve) => {
-        try {
-            const isLocal = LOCAL_ONLY_KEYS.includes(key);
-            const storageArea = isLocal ? chrome.storage.local : chrome.storage.sync;
-
-            storageArea.get([key], (result: any) => {
-                if (chrome.runtime.lastError) {
-                    chrome.storage.local.get([key], (localResult: any) => {
-                        resolve(localResult[key] !== undefined ? localResult[key] : null);
-                    });
-                } else {
-                    if (result[key] === undefined && !isLocal) {
-                        chrome.storage.local.get([key], (localResult: any) => {
-                             resolve(localResult[key] !== undefined ? localResult[key] : null);
-                        });
-                    } else {
-                        resolve(result[key] !== undefined ? result[key] : null);
-                    }
-                }
-            });
-        } catch (e) {
-            console.error("Chrome storage failed", e);
-            resolve(null);
-        }
-      });
-    } else {
-      const item = localStorage.getItem(key);
-      if (!item) return null;
-      try {
-        return JSON.parse(item) as T;
-      } catch {
-        return item as unknown as T;
+      await migrate();
+      if (SYNC_KEYS.includes(key)) {
+        const synced = await read(chrome.storage.sync, key);
+        if (synced !== undefined) return fixModes(key, synced as T);
       }
+      const local = await read(chrome.storage.local, key);
+      return local !== undefined ? fixModes(key, local as T) : null;
+    }
+    const item = localStorage.getItem(key);
+    if (!item) return null;
+    try {
+      return fixModes(key, JSON.parse(item) as T);
+    } catch {
+      return item as unknown as T;
     }
   },
 
   set: async (key: string, value: any): Promise<void> => {
     if (isExtension) {
-      return new Promise((resolve) => {
-        try {
-            const isLocal = LOCAL_ONLY_KEYS.includes(key);
-            const storageArea = isLocal ? chrome.storage.local : chrome.storage.sync;
-
-            storageArea.set({ [key]: value }, () => {
-                 if (chrome.runtime.lastError) {
-                     console.warn(`Storage set error for ${key} in ${isLocal ? 'local' : 'sync'}, trying local fallback`, chrome.runtime.lastError);
-                     chrome.storage.local.set({ [key]: value }, resolve);
-                 } else {
-                     resolve();
-                 }
-            });
-        } catch (e) {
-            console.error("Chrome storage set failed", e);
-            resolve();
-        }
-      });
-    } else {
-      localStorage.setItem(key, JSON.stringify(value));
-      return Promise.resolve();
+      await migrate();
+      if (SYNC_KEYS.includes(key)) {
+        if (!(await write(chrome.storage.sync, key, value))) await write(chrome.storage.local, key, value);
+      } else {
+        await write(chrome.storage.local, key, value);
+      }
+      return;
     }
+    localStorage.setItem(key, JSON.stringify(value));
+  },
+
+  update: <T>(key: string, change: (current: T | null) => T): Promise<T> => {
+    const run = async () => {
+      const next = change(await storage.get<T>(key));
+      await storage.set(key, next);
+      return next;
+    };
+    const locked = (): Promise<T> =>
+      typeof navigator !== 'undefined' && navigator.locks ? (navigator.locks.request(key, run) as Promise<T>) : run();
+    const result = (queues[key] ?? Promise.resolve()).then(locked, locked);
+    queues[key] = result.catch(() => undefined);
+    return result;
   },
 
   remove: async (key: string): Promise<void> => {
     if (isExtension) {
+        await migrate();
         return new Promise((resolve) => {
             chrome.storage.sync.remove(key, () => {
                 chrome.storage.local.remove(key, resolve);
@@ -141,6 +193,7 @@ export const storage = {
 
   clear: async (): Promise<void> => {
     if (isExtension) {
+        await migrate();
         return new Promise((resolve) => {
             try {
                 chrome.storage.sync.clear(() => {
@@ -161,35 +214,11 @@ export const storage = {
 
   exportAll: async (): Promise<string> => {
     const data: Record<string, any> = {};
-    const keys = Object.values(STORAGE_KEYS);
-    
-    for (const key of keys) {
-        try {
-            const value = await storage.get(key);
-            if (value !== null && value !== undefined) {
-                data[key] = value;
-            }
-        } catch (e) {
-            console.warn(`Failed to export key: ${key}`);
-        }
+    for (const key of Object.values(STORAGE_KEYS)) {
+        if (key === STORAGE_KEYS.USER_API_KEY) continue;
+        const value = await storage.get(key);
+        if (value !== null && value !== undefined) data[key] = value;
     }
     return JSON.stringify(data);
-  },
-
-  importAll: async (jsonString: string): Promise<boolean> => {
-      try {
-          const data = JSON.parse(jsonString);
-          const keys = Object.keys(data);
-          
-          for (const key of keys) {
-              if (Object.values(STORAGE_KEYS).includes(key)) {
-                  await storage.set(key, data[key]);
-              }
-          }
-          return true;
-      } catch (e) {
-          console.error("Import failed", e);
-          return false;
-      }
   }
 };

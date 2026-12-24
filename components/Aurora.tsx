@@ -1,6 +1,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Renderer, Program, Mesh, Color, Triangle } from 'ogl';
+import { createFrameLoop } from './LiquidGradient';
 
 const VERT = `#version 300 es
 in vec2 position;
@@ -127,11 +128,18 @@ export default function Aurora(props: AuroraProps) {
     const ctn = ctnDom.current;
     if (!ctn) return;
 
-    const renderer = new Renderer({
-      alpha: true,
-      premultipliedAlpha: true,
-      antialias: true
-    });
+    let renderer: Renderer;
+    try {
+      renderer = new Renderer({
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        dpr: Math.min(window.devicePixelRatio || 1, 1.5)
+      });
+      if (!renderer.gl) return;
+    } catch {
+      return;
+    }
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 0);
     gl.enable(gl.BLEND);
@@ -148,10 +156,9 @@ export default function Aurora(props: AuroraProps) {
       const height = ctn.offsetHeight;
       renderer.setSize(width, height);
       if (program) {
-        program.uniforms.uResolution.value = [width, height];
+        program.uniforms.uResolution.value = [gl.canvas.width, gl.canvas.height];
       }
     }
-    window.addEventListener('resize', resize);
 
     const geometry = new Triangle(gl);
     if (geometry.attributes.uv) {
@@ -178,10 +185,8 @@ export default function Aurora(props: AuroraProps) {
     const mesh = new Mesh(gl, { geometry, program });
     ctn.appendChild(gl.canvas);
 
-    let animateId = 0;
-    const update = (t: number) => {
-      animateId = requestAnimationFrame(update);
-      const { time = t * 0.01, speed = 1.0 } = propsRef.current;
+    const update = (seconds: number) => {
+      const { time = seconds * 10, speed = 1.0 } = propsRef.current;
       program.uniforms.uTime.value = time * speed * 0.1;
       program.uniforms.uAmplitude.value = propsRef.current.amplitude ?? 1.0;
       program.uniforms.uBlend.value = propsRef.current.blend ?? blend;
@@ -192,18 +197,28 @@ export default function Aurora(props: AuroraProps) {
       });
       renderer.render({ scene: mesh });
     };
-    animateId = requestAnimationFrame(update);
-
     resize();
+    const loop = createFrameLoop(update);
+    const observer = new ResizeObserver(() => {
+      resize();
+      loop.redraw();
+    });
+    observer.observe(ctn);
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      loop.dispose();
+      gl.canvas.style.display = 'none';
+    };
+    gl.canvas.addEventListener('webglcontextlost', onLost);
 
     return () => {
-      cancelAnimationFrame(animateId);
-      window.removeEventListener('resize', resize);
-      if (ctn && gl.canvas.parentNode === ctn) {
-        ctn.removeChild(gl.canvas);
-      }
-      const ext = gl.getExtension('WEBGL_lose_context');
-      if (ext) ext.loseContext();
+      gl.canvas.removeEventListener('webglcontextlost', onLost);
+      loop.dispose();
+      observer.disconnect();
+      geometry.remove();
+      program.remove();
+      gl.canvas.remove();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [amplitude]);
 

@@ -32,6 +32,11 @@ export const useIslandTools = () => {
 
     const recognitionRef = useRef<any>(null);
 
+    useEffect(() => () => {
+        recognitionRef.current?.abort();
+        window.speechSynthesis?.cancel();
+    }, []);
+
     const speakText = (text: string, lang: string) => {
         if (!text) return;
         window.speechSynthesis.cancel();
@@ -42,8 +47,7 @@ export const useIslandTools = () => {
         utterance.pitch = 1;
         
         const voices = window.speechSynthesis.getVoices();
-        const preferredVoice = voices.find(v => v.lang === lang && v.name.includes('Google')) || 
-                               voices.find(v => v.lang === lang);
+        const preferredVoice = voices.find(v => v.lang === lang && v.localService);
                                
         if (preferredVoice) utterance.voice = preferredVoice;
 
@@ -77,11 +81,10 @@ export const useIslandTools = () => {
             setTranslateData(d => ({ ...d, isListening: false }));
             return;
         }
-
-        // @ts-ignore
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const speechWindow = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+        const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
         if (!SpeechRecognition) {
-            alert("Seu navegador não suporta reconhecimento de voz.");
+            setTranslateData(d => ({ ...d, output: 'Seu navegador não suporta reconhecimento de voz.' }));
             return;
         }
 
@@ -97,6 +100,10 @@ export const useIslandTools = () => {
 
         recognition.onend = () => {
             setTranslateData(d => ({ ...d, isListening: false }));
+        };
+
+        recognition.onerror = () => {
+            setTranslateData(d => ({ ...d, isListening: false, output: 'Não foi possível usar o microfone.' }));
         };
 
         recognition.onresult = (event: any) => {

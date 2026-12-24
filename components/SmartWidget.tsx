@@ -27,7 +27,7 @@ export const SmartWidget: React.FC<SmartWidgetProps> = ({ id, isDarkMode, mode, 
   }, [focusMode]);
 
   const textPrimary = isDarkMode ? 'text-white' : 'text-slate-800';
-  const textSecondary = isDarkMode ? 'text-white/60' : 'text-slate-500';
+  const textSecondary = isDarkMode ? 'text-white/70' : 'text-slate-600';
 
   if (mode === 'widget') {
     if (id === 'weather') return <WeatherWidget isDarkMode={isDarkMode} focusMode={focusMode} />;
@@ -66,8 +66,8 @@ export const SmartWidget: React.FC<SmartWidgetProps> = ({ id, isDarkMode, mode, 
     switch (id) {
       case 'quote': return 'Inspiração';
       case 'horoscope': return 'Horóscopo';
-      case 'tech': return 'Trivia';
-      case 'breathe': return 'Respirar';
+      case 'tech': return 'Curiosidade';
+      case 'breathe': return 'Respiração';
       case 'soundscapes': return 'Sons';
       case 'planner': return 'Planejador';
       default: return '';
@@ -97,8 +97,18 @@ export const SmartWidget: React.FC<SmartWidgetProps> = ({ id, isDarkMode, mode, 
             `}
         >
             <div 
-                className={`flex items-center justify-between px-5 w-full transition-all duration-300 ${expanded ? 'py-5' : 'h-[64px]'}`}
+                className={`flex items-center justify-between px-5 w-full rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 transition-all duration-300 ${expanded ? 'py-5' : 'h-[64px]'}`}
                 onClick={() => setExpanded(!expanded)}
+                role="button"
+                tabIndex={0}
+                aria-expanded={expanded}
+                aria-label={getTitle()}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setExpanded(!expanded);
+                    }
+                }}
             >
                 <div className="flex items-center gap-4">
                     <div className={`flex-shrink-0 transition-all ${isDarkMode ? 'text-white' : 'text-slate-700'} ${expanded ? 'scale-100' : 'scale-90'}`}>

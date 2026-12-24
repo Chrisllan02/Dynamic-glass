@@ -11,6 +11,7 @@ import {
   Vector2,
   Clock
 } from 'three';
+import { createFrameLoop } from './LiquidGradient';
 
 const vertexShader = `
 precision highp float;
@@ -192,6 +193,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     }
   }
 
+  col = 0.62 * (1.0 - exp(-col / 0.62));
+
   fragColor = vec4(col, 1.0);
 }
 
@@ -305,8 +308,14 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
     const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     camera.position.z = 1;
 
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    let renderer: WebGLRenderer;
+    try {
+      renderer = new WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      containerRef.current.style.background = 'linear-gradient(160deg, transparent 30%, #4338ca55 55%, #ec489933 75%, transparent)';
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     containerRef.current.appendChild(renderer.domElement);
@@ -383,8 +392,6 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
     const mesh = new Mesh(geometry, material);
     scene.add(mesh);
 
-    const clock = new Clock();
-
     const setSize = () => {
       if (!containerRef.current) return;
       const el = containerRef.current;
@@ -400,7 +407,10 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
 
     setSize();
 
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(setSize) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      setSize();
+      renderer.render(scene, camera);
+    }) : null;
 
     if (ro && containerRef.current) {
       ro.observe(containerRef.current);
@@ -435,9 +445,8 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
       renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
     }
 
-    let raf = 0;
-    const renderLoop = () => {
-      uniforms.iTime.value = clock.getElapsedTime();
+    const renderFrame = (time: number) => {
+      uniforms.iTime.value = time;
 
       if (interactive) {
         currentMouseRef.current.lerp(targetMouseRef.current, mouseDamping);
@@ -453,13 +462,19 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
       }
 
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(renderLoop);
     };
-    renderLoop();
+    const loop = createFrameLoop(renderFrame);
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      loop.dispose();
+      renderer.domElement.style.display = 'none';
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
 
     return () => {
-      cancelAnimationFrame(raf);
-      if (ro && containerRef.current) {
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      loop.dispose();
+      if (ro) {
         ro.disconnect();
       }
 
@@ -473,6 +488,7 @@ const FloatingLines: React.FC<FloatingLinesProps> = ({
       geometry.dispose();
       material.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentElement) {
         renderer.domElement.parentElement.removeChild(renderer.domElement);
       }

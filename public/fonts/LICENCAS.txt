@@ -1,0 +1,17 @@
+Fontes incluídas neste pacote
+
+SIL Open Font License 1.1 (https://openfontlicense.org)
+- Inter: https://fonts.google.com/specimen/Inter
+- Outfit: https://fonts.google.com/specimen/Outfit
+- Nunito: https://fonts.google.com/specimen/Nunito
+- Playfair Display: https://fonts.google.com/specimen/Playfair+Display
+- DM Serif Display: https://fonts.google.com/specimen/DM+Serif+Display
+
+- JetBrains Mono: https://fonts.google.com/specimen/JetBrains+Mono
+- Oswald: https://fonts.google.com/specimen/Oswald
+- Bebas Neue: https://fonts.google.com/specimen/Bebas+Neue
+- Abril Fatface: https://fonts.google.com/specimen/Abril+Fatface
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+- Material Symbols Outlined: https://fonts.google.com/icons
+- Roboto Slab: https://fonts.google.com/specimen/Roboto+Slab

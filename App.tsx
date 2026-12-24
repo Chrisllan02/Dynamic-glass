@@ -59,7 +59,7 @@ const DEFAULT_MODULE_CONFIG: ModuleConfig = {
 };
 
 const DEFAULT_ISLAND_CONFIG: IslandConfig = {
-    enabledApps: ['music', 'focus-timer', 'calculator', 'translate', 'camera', 'calendar']
+    enabledApps: ['focus-timer', 'calculator', 'translate', 'camera', 'calendar']
 };
 
 interface DraggableWidgetProps {
@@ -114,6 +114,15 @@ const DraggableWidget: React.FC<DraggableWidgetProps> = ({ id, isDarkMode, onDra
       </div>
     </div>
   );
+};
+
+const usePersist = (key: string, value: unknown, loaded: boolean) => {
+  const previous = useRef<{ value: unknown } | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    if (previous.current && previous.current.value !== value) storage.set(key, value);
+    previous.current = { value };
+  }, [key, value, loaded]);
 };
 
 export default function App() {
@@ -179,7 +188,8 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) return;
+        const target = e.target as HTMLElement;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
             e.preventDefault();
             setFocusMode(prev => !prev);
@@ -203,22 +213,15 @@ export default function App() {
   useEffect(() => {
     const loadPreferences = async () => {
       try {
-        let onboardingDone = await storage.get<boolean>(STORAGE_KEYS.ONBOARDING_COMPLETED);
-        
+        const onboardingDone = await storage.get<boolean>(STORAGE_KEYS.ONBOARDING_COMPLETED);
+        const savedName = await storage.get<string>(STORAGE_KEYS.USER_NAME);
+        if (savedName) setUserName(savedName);
+
         if (!onboardingDone) {
-            await storage.set(STORAGE_KEYS.ONBOARDING_COMPLETED, true);
-            await storage.set(STORAGE_KEYS.USER_NAME, 'Visitante');
-            onboardingDone = true;
-        }
-
-        if (onboardingDone) {
-            const savedName = await storage.get<string>(STORAGE_KEYS.USER_NAME);
-            if (savedName) setUserName(savedName);
-        }
-
-        const tourCompleted = await storage.get<boolean>(STORAGE_KEYS.TOUR_COMPLETED);
-        if (!tourCompleted && onboardingDone) { 
-             setTimeout(() => setShowTour(true), 1500);
+            setShowOnboarding(true);
+        } else {
+            const tourCompleted = await storage.get<boolean>(STORAGE_KEYS.TOUR_COMPLETED);
+            if (!tourCompleted) setTimeout(() => setShowTour(true), 1500);
         }
         const savedTheme = await storage.get<ThemeId>(STORAGE_KEYS.THEME);
         if (savedTheme) {
@@ -232,27 +235,7 @@ export default function App() {
         if (savedAnim) setAnimationOverride(savedAnim);
         
         const savedLinks = await storage.get<QuickLink[]>(STORAGE_KEYS.LINKS);
-        if (savedLinks && savedLinks.length > 0) {
-          setQuickLinks(savedLinks);
-        } else {
-          if (typeof chrome !== 'undefined' && chrome.topSites) {
-            chrome.topSites.get((sites: any[]) => {
-              if (sites && sites.length > 0) {
-                const fetchedLinks = sites.slice(0, 8).map((s, i) => ({
-                  id: `ts-${i}`,
-                  name: s.title || 'Site',
-                  url: s.url
-                }));
-                setQuickLinks(fetchedLinks);
-                storage.set(STORAGE_KEYS.LINKS, fetchedLinks);
-              } else {
-                setQuickLinks(DEFAULT_LINKS);
-              }
-            });
-          } else {
-            setQuickLinks(DEFAULT_LINKS);
-          }
-        }
+        if (savedLinks) setQuickLinks(savedLinks);
 
         const savedShowLinks = await storage.get<boolean>(STORAGE_KEYS.SHOW_LINKS);
         if (savedShowLinks !== null) setShowQuickLinks(savedShowLinks);
@@ -263,7 +246,10 @@ export default function App() {
         const savedModules = await storage.get<ModuleConfig>(STORAGE_KEYS.MODULE_CONFIG);
         if (savedModules) setModuleConfig({...DEFAULT_MODULE_CONFIG, ...savedModules});
         const savedIsland = await storage.get<IslandConfig>(STORAGE_KEYS.ISLAND_CONFIG);
-        if (savedIsland) setIslandConfig({...DEFAULT_ISLAND_CONFIG, ...savedIsland});
+        if (savedIsland) {
+          const apps = savedIsland.enabledApps || DEFAULT_ISLAND_CONFIG.enabledApps;
+          setIslandConfig({...DEFAULT_ISLAND_CONFIG, ...savedIsland, enabledApps: apps.filter(a => (DEFAULT_ISLAND_CONFIG.enabledApps as string[]).includes(a))});
+        }
         const savedBlur = await storage.get<number>(STORAGE_KEYS.GLASS_BLUR);
         if (savedBlur !== null) setBlurStrength(savedBlur);
       } catch (error) {
@@ -298,28 +284,24 @@ export default function App() {
   };
 
   useEffect(() => {
-     if (selectedTheme === 'default') {
-         document.body.style.backgroundColor = 'transparent';
-         document.documentElement.style.backgroundColor = 'transparent';
-     } else {
-         document.body.style.backgroundColor = isDarkMode ? '#0f172a' : '#f8fafc';
-         document.documentElement.style.backgroundColor = isDarkMode ? '#0f172a' : '#f8fafc';
-     }
-  }, [isDarkMode, selectedTheme]);
+     const color = isDarkMode ? '#0f172a' : '#f8fafc';
+     document.body.style.backgroundColor = color;
+     document.documentElement.style.backgroundColor = color;
+  }, [isDarkMode]);
 
   useEffect(() => {
       document.documentElement.style.setProperty('--glass-blur', `${blurStrength}px`);
   }, [blurStrength]);
 
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.ANIMATION, animationOverride); }, [animationOverride, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.LINKS, quickLinks); }, [quickLinks, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.SHOW_LINKS, showQuickLinks); }, [showQuickLinks, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.CLOCK_CONFIG, clockConfig); }, [clockConfig, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.LAYOUT_CONFIG, layout); }, [layout, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.MODULE_CONFIG, moduleConfig); }, [moduleConfig, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.ISLAND_CONFIG, islandConfig); }, [islandConfig, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.USER_NAME, userName); }, [userName, loaded]);
-  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.GLASS_BLUR, blurStrength); }, [blurStrength, loaded]);
+  usePersist(STORAGE_KEYS.ANIMATION, animationOverride, loaded);
+  usePersist(STORAGE_KEYS.LINKS, quickLinks, loaded);
+  usePersist(STORAGE_KEYS.SHOW_LINKS, showQuickLinks, loaded);
+  usePersist(STORAGE_KEYS.CLOCK_CONFIG, clockConfig, loaded);
+  usePersist(STORAGE_KEYS.LAYOUT_CONFIG, layout, loaded);
+  usePersist(STORAGE_KEYS.MODULE_CONFIG, moduleConfig, loaded);
+  usePersist(STORAGE_KEYS.ISLAND_CONFIG, islandConfig, loaded);
+  usePersist(STORAGE_KEYS.USER_NAME, userName, loaded);
+  usePersist(STORAGE_KEYS.GLASS_BLUR, blurStrength, loaded);
 
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -349,6 +331,7 @@ export default function App() {
   };
 
   const handleAddLink = (name: string, url: string, icon?: string) => {
+    if (!/^https?:\/\//i.test(url)) return;
     setQuickLinks([...quickLinks, { id: Date.now().toString(), name, url, icon }]);
   };
 
@@ -363,6 +346,40 @@ export default function App() {
     if (direction === 'up' && index > 0) [newLinks[index], newLinks[index - 1]] = [newLinks[index - 1], newLinks[index]];
     else if (direction === 'down' && index < newLinks.length - 1) [newLinks[index], newLinks[index + 1]] = [newLinks[index + 1], newLinks[index]];
     setQuickLinks(newLinks);
+  };
+
+  const importTopSites = (): Promise<string> => {
+    if (typeof chrome === 'undefined' || !chrome.permissions) {
+      return Promise.resolve('Disponível apenas com a extensão instalada.');
+    }
+    return new Promise(resolve => {
+      chrome.permissions.request({ permissions: ['topSites'] }, (granted: boolean) => {
+        if (!granted || !chrome.topSites) {
+          resolve('Permissão não concedida. Nada foi importado.');
+          return;
+        }
+        chrome.topSites.get((sites: { title?: string; url: string }[]) => {
+          const valid = (sites || []).filter(site => /^https?:\/\//i.test(site.url));
+          const address = (url: string) => url.replace(/\/+$/, '');
+          const known = new Set(quickLinks.map(link => address(link.url)));
+          const links = valid
+            .filter(site => !known.has(address(site.url)) && !!known.add(address(site.url)))
+            .slice(0, 8)
+            .map((site, i) => ({ id: `ts-${Date.now()}-${i}`, name: site.title || 'Site', url: site.url }));
+          chrome.permissions.remove({ permissions: ['topSites'] }, () => {
+            if (links.length === 0) {
+              resolve(valid.length === 0 ? 'Nenhum site para importar.' : 'Esses sites já estão nos atalhos.');
+              return;
+            }
+            const merged = [...quickLinks, ...links];
+            setQuickLinks(merged);
+            storage.set(STORAGE_KEYS.LINKS, merged);
+            setShowQuickLinks(true);
+            resolve(links.length === 1 ? '1 site adicionado aos atalhos.' : `${links.length} sites adicionados aos atalhos.`);
+          });
+        });
+      });
+    });
   };
 
   const handleDragStart = () => setIsDragging(true);
@@ -432,7 +449,7 @@ export default function App() {
         <div className={zoneClasses} onDragOver={(e) => handleDragOver(e, zoneId)} onDragLeave={(e) => handleDragLeave(e, zoneId)} onDrop={(e) => handleDrop(e, zoneId)}>
             {widgetsToRender.map(widgetId => renderWidget(widgetId))}
             {widgetsToRender.length === 0 && isDragging && (
-                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold uppercase opacity-30 tracking-widest pointer-events-none">
+                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold uppercase opacity-80 tracking-widest pointer-events-none">
                     Soltar aqui
                 </div>
             )}
@@ -465,7 +482,8 @@ export default function App() {
           <Header 
             currentTheme={selectedTheme} setTheme={handleThemeChange} isDarkMode={isDarkMode} 
             quickLinks={quickLinks} showQuickLinks={showQuickLinks} setShowQuickLinks={setShowQuickLinks}
-            onAddLink={handleAddLink} onRemoveLink={handleRemoveLink} onReorderLink={handleRemoveLink}
+            onAddLink={handleAddLink} onRemoveLink={handleRemoveLink} onReorderLink={handleReorderLink}
+            onImportTopSites={importTopSites}
             moduleConfig={moduleConfig} setModuleConfig={setModuleConfig}
             islandConfig={islandConfig} setIslandConfig={setIslandConfig}
             clockConfig={clockConfig} setClockConfig={setClockConfig}
@@ -502,7 +520,7 @@ export default function App() {
           </div>
 
           <div className={`w-full flex flex-col items-center gap-6 transition-all duration-700 transform z-10 ${hideInterface ? 'opacity-0 translate-y-20 pointer-events-none blur-md' : 'opacity-100 translate-y-0 blur-0'}`}>
-             <div className="w-full"><SearchBar isDarkMode={isDarkMode} /></div>
+             <div className="w-full"><SearchBar isDarkMode={isDarkMode} links={quickLinks} /></div>
             {showQuickLinks && <div className="w-full mt-2"><QuickLinks links={quickLinks} isDarkMode={isDarkMode} /></div>}
             {carouselModules.length > 0 && <div className="w-full mt-4"><InfoCarousel isDarkMode={isDarkMode} activeModules={carouselModules} /></div>}
           </div>

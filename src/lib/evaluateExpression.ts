@@ -1,4 +1,5 @@
-type Token = { type: 'num'; value: number } | { type: 'op'; value: string } | { type: 'paren'; value: '(' | ')' };
+type Token = { type: 'num'; value: number } | { type: 'op'; value: string } | { type: 'paren'; value: '(' | ')' } | { type: 'percent' };
+type Value = { n: number; percent: boolean };
 
 const PRECEDENCE: Record<string, number> = { '+': 1, '-': 1, '*': 2, '/': 2, 'u': 3 };
 
@@ -24,6 +25,9 @@ function tokenize(expression: string): Token[] {
     } else if (ch === '(' || ch === ')') {
       tokens.push({ type: 'paren', value: ch });
       i++;
+    } else if (ch === '%') {
+      tokens.push({ type: 'percent' });
+      i++;
     } else {
       throw new Error('Token inválido');
     }
@@ -31,37 +35,44 @@ function tokenize(expression: string): Token[] {
   return tokens;
 }
 
-function apply(op: string, stack: number[]): void {
+function apply(op: string, stack: Value[]): void {
   if (op === 'u') {
     const a = stack.pop();
     if (a === undefined) throw new Error('Expressão inválida');
-    stack.push(-a);
+    stack.push({ n: -a.n, percent: a.percent });
     return;
   }
   const b = stack.pop();
   const a = stack.pop();
   if (a === undefined || b === undefined) throw new Error('Expressão inválida');
+  const addend = b.percent ? a.n * b.n : b.n;
+  let n: number;
   switch (op) {
-    case '+': stack.push(a + b); break;
-    case '-': stack.push(a - b); break;
-    case '*': stack.push(a * b); break;
-    default: stack.push(a / b);
+    case '+': n = a.n + addend; break;
+    case '-': n = a.n - addend; break;
+    case '*': n = a.n * b.n; break;
+    default: n = a.n / b.n;
   }
+  stack.push({ n, percent: false });
 }
 
 export function evaluateExpression(expression: string): number {
   const tokens = tokenize(expression);
   if (tokens.length === 0) throw new Error('Expressão vazia');
 
-  const output: number[] = [];
+  const output: Value[] = [];
   const ops: string[] = [];
   let expectOperand = true;
 
   for (const token of tokens) {
     if (token.type === 'num') {
       if (!expectOperand) throw new Error('Expressão inválida');
-      output.push(token.value);
+      output.push({ n: token.value, percent: false });
       expectOperand = false;
+    } else if (token.type === 'percent') {
+      const last = output[output.length - 1];
+      if (expectOperand || !last || last.percent) throw new Error('Expressão inválida');
+      output[output.length - 1] = { n: last.n / 100, percent: true };
     } else if (token.type === 'paren' && token.value === '(') {
       if (!expectOperand) throw new Error('Expressão inválida');
       ops.push('(');
@@ -89,6 +100,6 @@ export function evaluateExpression(expression: string): number {
     apply(op, output);
   }
 
-  if (output.length !== 1 || !Number.isFinite(output[0])) throw new Error('Resultado inválido');
-  return output[0];
+  if (output.length !== 1 || !Number.isFinite(output[0].n)) throw new Error('Resultado inválido');
+  return Number(output[0].n.toPrecision(12));
 }

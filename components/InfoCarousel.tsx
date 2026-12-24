@@ -48,7 +48,7 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
   useEffect(() => {
     if (activeModules.length <= 1) return;
 
-    if (!isPaused) {
+    if (!isPaused && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       timeoutRef.current = setInterval(() => {
         nextSlide();
       }, SLIDE_DURATION);
@@ -68,6 +68,14 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
     };
   }, [isPaused, activeModules.length, currentIndex]);
 
+  const resumeRef = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(resumeRef.current), []);
+
+  const resumeAfter = (ms: number) => {
+    clearTimeout(resumeRef.current);
+    resumeRef.current = setTimeout(() => setIsPaused(false), ms);
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.targetTouches[0].clientX;
     setIsPaused(true);
@@ -86,14 +94,14 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
       if (diff > 0) nextSlide();
       else prevSlide();
     }
-    setTimeout(() => setIsPaused(false), 2000);
+    resumeAfter(2000);
   };
 
   const handleManualNav = (idx: number) => {
     resetProgress();
     setIsPaused(true);
     setCurrentIndex(idx);
-    setTimeout(() => setIsPaused(false), 3000);
+    resumeAfter(3000);
   };
 
   if (activeModules.length === 0) return null;
@@ -114,7 +122,8 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
               className={`
                 absolute top-1/2 -translate-y-1/2 -left-12 z-30
                 p-2 rounded-full backdrop-blur-md border transition-all duration-300
-                opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100
+                opacity-0 focus-visible:opacity-100 group-hover:opacity-100 scale-90 group-hover:scale-100
+                focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                 ${isDarkMode 
                   ? 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/20' 
                   : 'bg-white/40 border-white/40 text-slate-500 hover:text-slate-800 hover:bg-white/80'
@@ -122,6 +131,7 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                 hidden md:flex items-center justify-center
               `}
               title="Anterior"
+              aria-label="Anterior"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -133,7 +143,8 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
               className={`
                 absolute top-1/2 -translate-y-1/2 -right-12 z-30
                 p-2 rounded-full backdrop-blur-md border transition-all duration-300
-                opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100
+                opacity-0 focus-visible:opacity-100 group-hover:opacity-100 scale-90 group-hover:scale-100
+                focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                 ${isDarkMode 
                   ? 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/20' 
                   : 'bg-white/40 border-white/40 text-slate-500 hover:text-slate-800 hover:bg-white/80'
@@ -141,6 +152,7 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                 hidden md:flex items-center justify-center
               `}
               title="Próximo"
+              aria-label="Próximo"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -221,14 +233,16 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                <button
                  key={idx}
                  onClick={() => handleManualNav(idx)}
+                 aria-current={currentIndex === idx}
                  className={`
-                   transition-all duration-500 ease-out rounded-full
+                   relative after:absolute after:content-[''] after:-inset-x-1 after:-inset-y-3 focus-visible:opacity-100 focus-visible:outline-offset-2
+                   transition-all duration-500 ease-out rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                    ${currentIndex === idx 
                      ? `w-5 h-1 ${isDarkMode ? 'bg-white/80 shadow-[0_0_8px_rgba(255,255,255,0.3)]' : 'bg-blue-600/80'} opacity-100` 
                      : `w-1 h-1 ${isDarkMode ? 'bg-white' : 'bg-black'} opacity-10 hover:opacity-40`
                    }
                  `}
-                 aria-label={`Go to slide ${idx + 1}`}
+                 aria-label={`Ir para o cartão ${idx + 1}`}
                />
              ))}
           </div>
