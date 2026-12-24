@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { GoogleAppsMenu } from './GoogleAppsMenu';
+import { AppsMenu } from './AppsMenu';
 import { SettingsMenu } from './SettingsMenu';
 import { ThemeId, QuickLink, ClockConfig, AnimationStyle, ModuleConfig, ModuleId, ModuleMode, IslandConfig } from '../types';
 import { uiSounds } from '../services/soundService';
@@ -39,6 +39,7 @@ interface HeaderProps {
   setUserName?: (name: string) => void;
 
   onRestartTour?: () => void;
+  onImportTopSites?: () => Promise<string>;
 
   blurStrength?: number;
   setBlurStrength?: (val: number) => void;
@@ -69,12 +70,38 @@ export const Header: React.FC<HeaderProps> = ({
     userName = '',
     setUserName,
     onRestartTour,
+    onImportTopSites,
     blurStrength,
     setBlurStrength
 }) => {
   const [isAppsOpen, setIsAppsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   
+  const [settingsTab, setSettingsTab] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const openSettings = (event: Event) => {
+      setSettingsTab((event as CustomEvent).detail?.tab);
+      setIsAppsOpen(false);
+      setIsSettingsOpen(true);
+    };
+    window.addEventListener('lumina-open-settings', openSettings);
+    return () => window.removeEventListener('lumina-open-settings', openSettings);
+  }, []);
+
+  useEffect(() => {
+    if (!isAppsOpen && !isSettingsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const host = isSettingsOpen ? settingsRef.current : appsRef.current;
+      setIsSettingsOpen(false);
+      setIsAppsOpen(false);
+      host?.querySelector('button')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isAppsOpen, isSettingsOpen]);
+
   const appsRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
 
@@ -120,8 +147,10 @@ export const Header: React.FC<HeaderProps> = ({
           
           <div className="relative" ref={settingsRef} id="header-settings-btn">
               <button 
-                onClick={() => { setIsSettingsOpen(!isSettingsOpen); setIsAppsOpen(false); }}
-                className={`p-3 rounded-full transition-all duration-300 group focus:outline-none flex items-center justify-center ${isSettingsOpen ? `${activeBg} rotate-90` : `${hoverBg} hover:rotate-45`}`}
+                onClick={() => { setSettingsTab(undefined); setIsSettingsOpen(!isSettingsOpen); setIsAppsOpen(false); }}
+                aria-label="Configurações"
+                aria-expanded={isSettingsOpen}
+                className={`p-3 rounded-full transition-all duration-300 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 flex items-center justify-center ${isSettingsOpen ? `${activeBg} rotate-90` : `${hoverBg} hover:rotate-45`}`}
                 title="Configurações"
               >
                  <span className={`material-symbols-outlined !text-[24px] transition-colors ${isSettingsOpen ? activeIconColor : iconColor}`}>settings</span>
@@ -130,6 +159,9 @@ export const Header: React.FC<HeaderProps> = ({
               {isSettingsOpen && currentTheme && setTheme && (
                 <div className="absolute top-full right-0 mt-4 origin-top-right animate-[fadeIn_0.2s_ease-out] z-50">
                    <SettingsMenu 
+                     initialTab={settingsTab}
+                     onClose={() => { setIsSettingsOpen(false); settingsRef.current?.querySelector('button')?.focus(); }}
+                     onImportTopSites={onImportTopSites}
                      currentTheme={currentTheme} 
                      setTheme={setTheme} 
                      isDarkMode={isDarkMode} 
@@ -164,28 +196,27 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative" ref={appsRef} id="header-apps-btn">
             <button 
               onClick={() => { setIsAppsOpen(!isAppsOpen); setIsSettingsOpen(false); }}
-              className={`p-3 rounded-full transition-all duration-300 group focus:outline-none flex items-center justify-center ${isAppsOpen ? activeBg : hoverBg}`}
-              title="Google Apps"
+              aria-label="Atalhos"
+              aria-expanded={isAppsOpen}
+              className={`p-3 rounded-full transition-all duration-300 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 flex items-center justify-center ${isAppsOpen ? activeBg : hoverBg}`}
+              title="Atalhos"
             >
               <span className={`material-symbols-outlined !text-[24px] transition-colors ${isAppsOpen ? activeIconColor : iconColor}`}>apps</span>
             </button>
 
             {isAppsOpen && (
               <div className="absolute top-full right-0 mt-4 origin-top-right animate-[fadeIn_0.2s_ease-out] z-50">
-                <GoogleAppsMenu isDarkMode={isDarkMode} />
+                <AppsMenu isDarkMode={isDarkMode} />
               </div>
             )}
           </div>
 
-          <div className="relative group cursor-pointer ml-2">
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full opacity-0 group-hover:opacity-75 blur transition duration-500"></div>
-            <div className={`relative h-9 w-9 rounded-full overflow-hidden border-2 border-transparent group-hover:border-white/50 transition-all ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200'} flex items-center justify-center`}>
-                <img 
-                    src={`https://ui-avatars.com/api/?name=${encodeURIComponent(userName || 'User')}&background=${isDarkMode ? '334155' : 'cbd5e1'}&color=${isDarkMode ? 'fff' : '1e293b'}&font-size=0.5&bold=true`}
-                    alt="User" 
-                    className="h-full w-full object-cover opacity-90 group-hover:opacity-100" 
-                />
-            </div>
+          <div
+            aria-hidden="true"
+            title={userName || undefined}
+            className={`ml-2 h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold ${isDarkMode ? 'bg-slate-700 text-white' : 'bg-slate-200 text-slate-800'}`}
+          >
+            {(userName.trim() || 'Visitante').split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('')}
           </div>
         </div>
     </header>

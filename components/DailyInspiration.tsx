@@ -24,8 +24,10 @@ export const DailyInspiration: React.FC<DailyInspirationProps> = ({ isDarkMode =
         } else {
             getDailyInspiration().then(data => {
                 setQuoteData(data);
-                storage.set(STORAGE_KEYS.QUOTE_CACHE, data);
-                storage.set(STORAGE_KEYS.QUOTE_DATE, today);
+                if (data.author) {
+                    storage.set(STORAGE_KEYS.QUOTE_CACHE, data);
+                    storage.set(STORAGE_KEYS.QUOTE_DATE, today);
+                }
                 setLoading(false);
             });
         }
@@ -36,7 +38,7 @@ export const DailyInspiration: React.FC<DailyInspirationProps> = ({ isDarkMode =
 
   const handleCopy = () => {
     if (quoteData) {
-      const text = `"${quoteData.text}" — ${quoteData.author}`;
+      const text = quoteData.author ? `"${quoteData.text}" (${quoteData.author})` : quoteData.text;
       navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -44,7 +46,7 @@ export const DailyInspiration: React.FC<DailyInspirationProps> = ({ isDarkMode =
   };
 
   const textColor = isDarkMode ? "text-white/90" : "text-slate-700";
-  const authorColor = isDarkMode ? "text-white/50" : "text-slate-500";
+  const authorColor = isDarkMode ? "text-white/70" : "text-slate-500";
   const skeletonColor = isDarkMode ? "bg-white/5" : "bg-slate-400/20";
 
   return (
@@ -61,7 +63,7 @@ export const DailyInspiration: React.FC<DailyInspirationProps> = ({ isDarkMode =
         ) : (
           <div className="text-center w-full flex flex-col items-center justify-center h-full px-4 gap-1">
              <div className="flex items-center justify-center gap-2 flex-shrink-0">
-                <span className={`text-[9px] font-bold uppercase tracking-widest ${isDarkMode ? 'text-yellow-200' : 'text-yellow-600'}`}>
+                <span className={`text-[11px] font-bold uppercase tracking-widest ${isDarkMode ? 'text-yellow-200' : 'text-yellow-600'}`}>
                    Dose Diária
                 </span>
              </div>
@@ -72,8 +74,8 @@ export const DailyInspiration: React.FC<DailyInspirationProps> = ({ isDarkMode =
                 </p>
             </div>
             
-            <p className={`text-[9px] font-medium uppercase tracking-widest transition-colors duration-300 flex-shrink-0 ${authorColor}`}>
-              — {quoteData?.author}
+            <p className={`text-[11px] font-medium uppercase tracking-widest transition-colors duration-300 flex-shrink-0 ${authorColor}`}>
+              {quoteData?.author}
             </p>
             
             <div className={`absolute bottom-2 right-2 transition-opacity duration-300 ${copied ? 'opacity-100' : 'opacity-0'}`}>

@@ -1,7 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
-import { getWeatherData, getWeatherDescription } from '../services/weatherService';
-import { WeatherData } from '../types';
+import { getWeatherData, getWeatherDescription, chooseCity, useCurrentLocation as requestLocation, clearPlace, WeatherReading } from '../services/weatherService';
 import { GlassCard } from './GlassCard';
 
 interface WeatherWidgetProps {
@@ -104,7 +103,7 @@ const RealisticIcon = ({ code, size = 'normal' }: { code: number, size?: 'normal
 };
 
 export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusMode = false }) => {
-  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weather, setWeather] = useState<WeatherReading | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -113,29 +112,105 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
     setExpanded(false);
   }, [focusMode]);
 
+  const [query, setQuery] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
     getWeatherData()
       .then(data => {
+        if (!active) return;
         setWeather(data);
         setLoading(false);
-        window.dispatchEvent(new CustomEvent('lumina-update', {
-            detail: {
-                type: 'weather-update',
-                payload: { temp: data.currentTemp, city: data.city }
-            }
-        }));
+        if (data) {
+          window.dispatchEvent(new CustomEvent('lumina-update', {
+              detail: { type: 'weather-update', payload: { temp: data.currentTemp, city: data.city } }
+          }));
+        }
       })
-      .catch(err => {
-        console.error("Weather load failed", err);
+      .catch(() => {
+        if (!active) return;
         setError(true);
         setLoading(false);
       });
-  }, []);
+    return () => { active = false; };
+  }, [version]);
 
-  if (error) return null;
+  const reload = () => setVersion(v => v + 1);
+
+  const submitCity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!query.trim() || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      if (await chooseCity(query)) { setQuery(''); reload(); }
+      else setMessage('Cidade não encontrada.');
+    } catch {
+      setMessage('Não foi possível buscar agora.');
+    }
+    setBusy(false);
+  };
+
+  const locate = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await requestLocation();
+      reload();
+    } catch {
+      setMessage('Não foi possível obter sua localização. Digite a cidade.');
+    }
+    setBusy(false);
+  };
+
+  const changePlace = async () => {
+    await clearPlace();
+    setExpanded(false);
+    reload();
+  };
+
+  const panel = `pointer-events-auto w-[260px] rounded-[24px] p-4 flex flex-col gap-2 text-xs border ${isDarkMode ? 'bg-black/60 border-white/20 text-white' : 'bg-white/90 border-black/10 text-slate-800'}`;
+  const button = 'min-h-[32px] px-3 rounded-lg font-bold bg-blue-700 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300 disabled:opacity-60';
+
+  if (!loading && error) {
+    return (
+      <div className={panel} role="alert">
+        <p>Não foi possível carregar o clima.</p>
+        <button type="button" className={button} onClick={reload}>Tentar de novo</button>
+        <button type="button" className="min-h-[32px] underline focus-visible:outline focus-visible:outline-2" onClick={changePlace}>Trocar local</button>
+      </div>
+    );
+  }
+
+  if (!loading && !weather) {
+    return (
+      <div className={panel}>
+        <p>Escolha um lugar para ver o clima.</p>
+        <form onSubmit={submitCity} className="flex gap-2">
+          <input
+            type="text"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            aria-label="Cidade"
+            placeholder="Cidade"
+            maxLength={80}
+            className="min-w-0 flex-1 min-h-[32px] px-2 rounded-lg bg-transparent border border-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
+          />
+          <button type="submit" className={button} disabled={busy || !query.trim()}>Buscar</button>
+        </form>
+        <button type="button" className={button} disabled={busy} onClick={locate}>Usar minha localização</button>
+        {message && <p role="status">{message}</p>}
+      </div>
+    );
+  }
 
   const textPrimary = isDarkMode ? 'text-white' : 'text-slate-800';
-  const textSecondary = isDarkMode ? 'text-white/60' : 'text-slate-500/70';
+  const textSecondary = isDarkMode ? 'text-white/70' : 'text-slate-600';
   
   const tempClass = isDarkMode 
     ? 'bg-gradient-to-b from-white to-white/70 bg-clip-text text-transparent' 
@@ -196,11 +271,11 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
                         
                         {expanded && (
                             <div className="flex flex-col items-start animate-[fadeIn_0.4s_ease-out] flex-1 min-w-0">
-                                <span className={`text-[9px] font-bold uppercase tracking-widest ${textPrimary} truncate w-full`}>
+                                <span className={`text-[11px] font-bold uppercase tracking-widest ${textPrimary} truncate w-full`}>
                                     {weather?.city}
                                 </span>
-                                <span className={`text-[8px] font-medium opacity-60 ${textPrimary} truncate w-full mt-0.5`}>
-                                    {getWeatherDescription(weather?.currentCode || 0)}
+                                <span className={`text-[11px] font-medium ${textSecondary} truncate w-full mt-0.5`}>
+                                    {getWeatherDescription(weather?.currentCode ?? -1)}
                                 </span>
                             </div>
                         )}
@@ -241,9 +316,18 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
                             </div>
                         ))}
                     </div>
+                    <button type="button" onClick={changePlace} className={`mx-5 mt-2 min-h-[32px] text-[11px] underline rounded focus-visible:outline focus-visible:outline-2 ${textSecondary}`}>
+                        Trocar ou remover local
+                    </button>
                  </div>
             )}
         </GlassCard>
+        {weather?.stale && (
+            <p role="status" className={`text-[11px] px-2 ${textSecondary}`}>
+                Leitura das {new Date(weather.updatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.
+                <button type="button" onClick={reload} className="ml-2 min-h-[32px] underline">Tentar de novo</button>
+            </p>
+        )}
     </div>
   );
 };

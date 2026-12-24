@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, ChromaticAberrationEffect } from 'postprocessing';
 import * as THREE from 'three';
 import './GridScan.css';
+import { createFrameLoop } from './LiquidGradient';
 
 const vert = `
 varying vec2 vUv;
@@ -303,7 +304,6 @@ export const GridScan = ({
   const composerRef = useRef<EffectComposer | null>(null);
   const bloomRef = useRef<BloomEffect | null>(null);
   const chromaRef = useRef<ChromaticAberrationEffect | null>(null);
-  const rafRef = useRef<number | null>(null);
 
   const lookTarget = useRef(new THREE.Vector2(0, 0));
   const tiltTarget = useRef(0);
@@ -405,9 +405,15 @@ export const GridScan = ({
     const container = containerRef.current;
     if (!container) return;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      container.style.background = 'radial-gradient(ellipse at 50% 100%, #392e4e, #0a0a12 70%)';
+      return;
+    }
     rendererRef.current = renderer;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -489,13 +495,7 @@ export const GridScan = ({
       material.uniforms.iResolution.value.set(container.clientWidth, container.clientHeight, renderer.getPixelRatio());
       if (composerRef.current) composerRef.current.setSize(container.clientWidth, container.clientHeight);
     };
-    window.addEventListener('resize', onResize);
-
-    let last = performance.now();
-    const tick = () => {
-      const now = performance.now();
-      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-      last = now;
+    const tick = (time: number, dt: number) => {
 
       lookCurrent.current.copy(
         smoothDampVec2(lookCurrent.current, lookTarget.current, lookVel.current, smoothTime, maxSpeed, dt)
@@ -528,20 +528,32 @@ export const GridScan = ({
       material.uniforms.uTilt.value = tiltCurrent.current * tiltScale;
       material.uniforms.uYaw.value = THREE.MathUtils.clamp(yawCurrent.current * yawScale, -0.6, 0.6);
 
-      material.uniforms.iTime.value = now / 1000;
+      material.uniforms.iTime.value = time;
       renderer.clear(true, true, true);
       if (composerRef.current) {
         composerRef.current.render(dt);
       } else {
         renderer.render(scene, camera);
       }
-      rafRef.current = requestAnimationFrame(tick);
     };
-    rafRef.current = requestAnimationFrame(tick);
+    const loop = createFrameLoop(tick);
+    const observer = new ResizeObserver(() => {
+      onResize();
+      loop.redraw();
+    });
+    observer.observe(container);
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      loop.dispose();
+      renderer.domElement.style.display = 'none';
+      container.style.background = 'radial-gradient(ellipse at 50% 100%, #392e4e, #0a0a12 70%)';
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      loop.dispose();
+      observer.disconnect();
       material.dispose();
       quad.geometry.dispose();
 
@@ -550,6 +562,10 @@ export const GridScan = ({
         composerRef.current = null;
       }
       renderer.dispose();
+      renderer.forceContextLoss();
+      materialRef.current = null;
+      bloomRef.current = null;
+      chromaRef.current = null;
       container.removeChild(renderer.domElement);
     };
   }, [

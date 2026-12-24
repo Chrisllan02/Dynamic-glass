@@ -10,6 +10,19 @@ interface FocusGoalProps {
   onExit: () => void;
 }
 
+interface TimerState {
+  status: 'idle' | 'running' | 'paused' | 'finished';
+  endsAt: number;
+  remainingMs: number;
+  baseMinutes: number;
+}
+
+const IDLE: TimerState = { status: 'idle', endsAt: 0, remainingMs: 25 * 60000, baseMinutes: 25 };
+
+const isTimerState = (v: any): v is TimerState =>
+  !!v && ['idle', 'running', 'paused', 'finished'].includes(v.status) &&
+  [v.endsAt, v.remainingMs, v.baseMinutes].every(n => Number.isFinite(n)) && v.baseMinutes > 0;
+
 interface SubTask {
   id: string;
   text: string;
@@ -22,120 +35,129 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
   const [subtasks, setSubtasks] = useState<SubTask[]>([]);
   const [newSubtask, setNewSubtask] = useState('');
   
-  const [timeLeft, setTimeLeft] = useState(25 * 60); 
-  const [isRunning, setIsRunning] = useState(false);
+  const [timer, setTimer] = useState<TimerState>(IDLE);
+  const [now, setNow] = useState(Date.now());
   const [isEditingTime, setIsEditingTime] = useState(false);
-  const [baseMinutes, setBaseMinutes] = useState(25);
-  
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const timerRef = useRef<TimerState>(IDLE);
+
+  const isRunning = timer.status === 'running';
+  const baseMinutes = timer.baseMinutes;
+  const timeLeft = Math.ceil((isRunning ? Math.max(0, timer.endsAt - now) : timer.remainingMs) / 1000);
+
+  const apply = (next: TimerState, persist = true) => {
+    timerRef.current = next;
+    setTimer(next);
+    setNow(Date.now());
+    if (persist) storage.set(STORAGE_KEYS.TIMER_STATE, next);
+  };
+
+  const remaining = () => {
+    const t = timerRef.current;
+    return t.status === 'running' ? Math.max(0, t.endsAt - Date.now()) : t.remainingMs;
+  };
 
   useEffect(() => {
-    const loadData = async () => {
+    let active = true;
+    const load = async () => {
         const savedSubtasks = await storage.get<SubTask[]>(STORAGE_KEYS.FOCUS_SUBTASKS);
-        if (savedSubtasks) setSubtasks(savedSubtasks);
-        
-        const savedTime = await storage.get<number>('lumina_focus_time_left');
-        const savedBase = await storage.get<number>('lumina_focus_base_mins');
-        
-        if (savedBase !== null) setBaseMinutes(savedBase);
-        if (savedTime !== null) setTimeLeft(savedTime);
-        else if (savedBase !== null) setTimeLeft(savedBase * 60);
+        const saved = await storage.get<TimerState>(STORAGE_KEYS.TIMER_STATE);
+        if (!active) return;
+        if (Array.isArray(savedSubtasks)) setSubtasks(savedSubtasks);
+        if (isTimerState(saved)) apply(saved, false);
+        setLoaded(true);
     };
-    loadData();
+    load();
+    const onChanged = (changes: any, area: string) => {
+        const next = changes[STORAGE_KEYS.TIMER_STATE]?.newValue;
+        if (area === 'local' && isTimerState(next)) apply(next, false);
+    };
+    const events = typeof chrome !== 'undefined' ? chrome.storage?.onChanged : undefined;
+    events?.addListener(onChanged);
+    return () => { active = false; events?.removeListener(onChanged); };
   }, []);
 
-  useEffect(() => { storage.set(STORAGE_KEYS.FOCUS_SUBTASKS, subtasks); }, [subtasks]);
-  useEffect(() => { 
-    storage.set('lumina_focus_time_left', timeLeft);
-    storage.set('lumina_focus_base_mins', baseMinutes);
-  }, [timeLeft, baseMinutes]);
+  useEffect(() => { if (loaded) storage.set(STORAGE_KEYS.FOCUS_SUBTASKS, subtasks); }, [subtasks, loaded]);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const tick = () => {
+        const t = timerRef.current;
+        if (t.status === 'running' && Date.now() >= t.endsAt) {
+            apply({ ...t, status: 'finished', endsAt: 0, remainingMs: 0 });
+            uiSounds.success();
+        } else {
+            setNow(Date.now());
+        }
+    };
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [isRunning]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('lumina-update', {
+        detail: { type: 'focus-update', payload: { timeLeft, isRunning, mode: 'focus', totalTime: baseMinutes * 60 } }
+    }));
+  }, [timeLeft, isRunning, baseMinutes]);
+
+  const pause = () => apply({ ...timerRef.current, status: 'paused', endsAt: 0, remainingMs: remaining() });
+
+  const switchRunning = () => {
+    if (timerRef.current.status === 'running') {
+        pause();
+        return;
+    }
+    const ms = remaining() || timerRef.current.baseMinutes * 60000;
+    apply({ ...timerRef.current, status: 'running', endsAt: Date.now() + ms, remainingMs: ms });
+  };
+
+  const toggleTimer = () => {
+    if (!isRunning) uiSounds.toggleOn(); else uiSounds.toggleOff();
+    switchRunning();
+    setIsEditingTime(false);
+  };
+
+  const setMinutes = (mins: number) => {
+    if (!Number.isFinite(mins) || mins <= 0) return;
+    const capped = Math.min(999, mins);
+    apply({ status: 'idle', endsAt: 0, remainingMs: capped * 60000, baseMinutes: capped });
+  };
+
+  const resetTimer = () => {
+    uiSounds.click();
+    setMinutes(timerRef.current.baseMinutes);
+  };
+
+  const setPreset = (mins: number) => {
+    uiSounds.click();
+    setMinutes(mins);
+  };
+
+  const adjustTime = (mins: number) => {
+    uiSounds.click();
+    const t = timerRef.current;
+    const ms = Math.max(0, remaining() + mins * 60000);
+    if (t.status === 'running') apply({ ...t, endsAt: Date.now() + ms, remainingMs: ms });
+    else apply({ ...t, status: 'paused', remainingMs: ms, baseMinutes: Math.max(1, Math.ceil(ms / 60000)) });
+  };
 
   useEffect(() => {
     const handleCommand = (e: any) => {
         if (e.detail.type === 'timer-toggle') {
-            setIsRunning(prev => !prev);
+            switchRunning();
             uiSounds.click();
         }
-        if (e.detail.type === 'timer-stop') {
-            resetTimer();
-        }
-        if (e.detail.type === 'timer-adjust') {
-            adjustTime(e.detail.payload);
-        }
-        if (e.detail.type === 'timer-set') {
-            setPreset(e.detail.payload);
-        }
+        if (e.detail.type === 'timer-stop') resetTimer();
+        if (e.detail.type === 'timer-adjust') adjustTime(e.detail.payload);
+        if (e.detail.type === 'timer-set') setPreset(e.detail.payload);
     };
     window.addEventListener('lumina-command' as any, handleCommand);
     return () => window.removeEventListener('lumina-command' as any, handleCommand);
   }, []);
 
-  useEffect(() => {
-    if (isRunning) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            setIsRunning(false);
-            uiSounds.success();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [isRunning]);
-
-  useEffect(() => {
-    const totalTime = baseMinutes * 60;
-    window.dispatchEvent(new CustomEvent('lumina-update', {
-        detail: { type: 'focus-update', payload: { timeLeft, isRunning, mode: 'focus', totalTime } }
-    }));
-  }, [timeLeft, isRunning, baseMinutes]);
-
-  const toggleTimer = () => {
-    if (!isRunning) uiSounds.toggleOn(); else uiSounds.toggleOff();
-    setIsRunning(!isRunning);
-    setIsEditingTime(false);
-  };
-
-  const resetTimer = () => {
-    uiSounds.click();
-    setIsRunning(false);
-    setTimeLeft(baseMinutes * 60);
-  };
-
-  const setPreset = (mins: number) => {
-      uiSounds.click();
-      setIsRunning(false);
-      setBaseMinutes(mins);
-      setTimeLeft(mins * 60);
-  };
-
-  const adjustTime = (mins: number) => {
-      uiSounds.click();
-      const secondsToAdd = mins * 60;
-      let newTime = timeLeft + secondsToAdd;
-      if (newTime < 0) newTime = 0;
-      
-      setTimeLeft(newTime);
-      if (!isRunning) {
-          setBaseMinutes(Math.ceil(newTime / 60));
-      }
-  };
-
   const handleApplyTimeInput = (val: string) => {
-    const mins = parseInt(val);
-    if (!isNaN(mins) && mins > 0) {
-        const cappedMins = Math.min(999, mins);
-        setBaseMinutes(cappedMins);
-        setTimeLeft(cappedMins * 60);
-    }
+    setMinutes(parseInt(val));
     setIsEditingTime(false);
     uiSounds.success();
   };
@@ -232,7 +254,7 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
             ) : (
               <div 
                 className="cursor-pointer group/time flex flex-col items-center transition-transform hover:scale-105 active:scale-95" 
-                onClick={() => { setIsEditingTime(true); setIsRunning(false); uiSounds.click(); }}
+                onClick={() => { setIsEditingTime(true); if (isRunning) pause(); uiSounds.click(); }}
               >
                 <span className={`text-[5.5rem] leading-none font-black tabular-nums tracking-tighter ${textColor} ${isRunning ? 'text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300' : ''}`}>
                     {formatTime(timeLeft)}
@@ -244,9 +266,10 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
             )}
 
             <div className={`flex items-center gap-6 absolute -bottom-16 transition-all duration-300 ${isEditingTime ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-                <button onClick={() => adjustTime(-5)} className="w-10 h-10 rounded-full bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all border border-white/5 flex items-center justify-center text-[10px] font-bold active:scale-90">-5</button>
+                <button aria-label="Tirar 5 minutos" onClick={() => adjustTime(-5)} className="w-10 h-10 rounded-full bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all border border-white/5 flex items-center justify-center text-[10px] font-bold active:scale-90">-5</button>
                 <button 
                     onClick={toggleTimer} 
+                    aria-label={isRunning ? 'Pausar' : 'Iniciar'}
                     className={`
                         w-16 h-16 rounded-full flex items-center justify-center transition-all transform hover:scale-110 active:scale-90 shadow-2xl 
                         ${isRunning 
@@ -257,7 +280,7 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
                 >
                     <span className="material-symbols-outlined !text-[36px]">{isRunning ? 'pause' : 'play_arrow'}</span>
                 </button>
-                <button onClick={() => adjustTime(5)} className="w-10 h-10 rounded-full bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all border border-white/5 flex items-center justify-center text-[10px] font-bold active:scale-90">+5</button>
+                <button aria-label="Somar 5 minutos" onClick={() => adjustTime(5)} className="w-10 h-10 rounded-full bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all border border-white/5 flex items-center justify-center text-[10px] font-bold active:scale-90">+5</button>
             </div>
           </div>
       </div>
@@ -286,11 +309,11 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
       <div className="w-full max-w-xl space-y-4 mb-24 px-6">
           {subtasks.map(t => (
             <div key={t.id} className={`flex items-center gap-5 p-5 rounded-[32px] border transition-all duration-500 ${t.completed ? 'bg-black/40 border-transparent opacity-40 translate-y-1' : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/20'}`}>
-                <button onClick={() => toggleSubtask(t.id)} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${t.completed ? 'bg-blue-500 border-blue-500 scale-110 shadow-lg shadow-blue-500/30' : 'border-white/20 hover:border-blue-400'}`}>
+                <button aria-label="Concluir etapa" onClick={() => toggleSubtask(t.id)} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${t.completed ? 'bg-blue-500 border-blue-500 scale-110 shadow-lg shadow-blue-500/30' : 'border-white/20 hover:border-blue-400'}`}>
                     {t.completed && <span className="material-symbols-outlined !text-[18px] text-white font-bold">check</span>}
                 </button>
                 <span className={`text-xl font-bold flex-1 ${t.completed ? 'line-through' : textColor}`}>{t.text}</span>
-                <button onClick={() => setSubtasks(subtasks.filter(st => st.id !== t.id))} className="p-2 text-white/20 hover:text-red-400 transition-all">
+                <button aria-label="Excluir etapa" onClick={() => setSubtasks(subtasks.filter(st => st.id !== t.id))} className="p-2 text-white/20 hover:text-red-400 transition-all">
                     <span className="material-symbols-outlined !text-[18px]">delete</span>
                 </button>
             </div>

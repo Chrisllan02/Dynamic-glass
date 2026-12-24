@@ -337,3 +337,28 @@ input[type="range"].premium-slider:active::-webkit-slider-thumb {
 input[id^="silver-"]:checked ~ .glass-glider { transform: translateX(0%); background: linear-gradient(135deg, #c0c0c055, #e0e0e0); }
 input[id^="gold-"]:checked ~ .glass-glider { transform: translateX(100%); background: linear-gradient(135deg, #ffd70055, #ffcc00); }
 input[id^="platinum-"]:checked ~ .glass-glider { transform: translateX(200%); background: linear-gradient(135deg, #d0e7ff55, #a0d8ff); }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+@keyframes rain { from { transform: translateY(-20px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(120px); opacity: 0; } }
+@keyframes snow { from { transform: translate(0, -10px); opacity: 0; } 20% { opacity: 1; } 50% { transform: translate(8px, 55px); } to { transform: translate(-4px, 120px); opacity: 0; } }
+@keyframes wave-bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
+.animate-wave-1, .animate-wave-2, .animate-wave-3, .animate-wave-4, .animate-wave-5 {
+  transform-origin: center bottom;
+  animation: wave-bar 1s ease-in-out infinite;
+}
+.animate-wave-2 { animation-delay: -0.8s; }
+.animate-wave-3 { animation-delay: -0.6s; }
+.animate-wave-4 { animation-delay: -0.4s; }
+.animate-wave-5 { animation-delay: -0.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

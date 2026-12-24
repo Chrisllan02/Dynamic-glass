@@ -14,16 +14,13 @@ export const Clock: React.FC<ClockProps> = ({
   const [time, setTime] = useState(new Date());
 
   useEffect(() => {
-    const syncTimer = () => {
-        const now = new Date();
-        setTime(now);
-        const delay = 1000 - now.getMilliseconds();
-        setTimeout(() => {
-            setTime(new Date());
-            setInterval(() => setTime(new Date()), 1000);
-        }, delay);
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+        setTime(new Date());
+        id = setTimeout(tick, 1000 - new Date().getMilliseconds());
     };
-    syncTimer();
+    tick();
+    return () => clearTimeout(id);
   }, []);
 
   const formatTime = (date: Date) => {

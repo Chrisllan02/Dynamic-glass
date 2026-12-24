@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { storage, STORAGE_KEYS } from '../services/storageService';
-import { getHoroscope } from '../services/geminiService';
+import { getHoroscope, hasApiKey } from '../services/geminiService';
 import { HoroscopeData } from '../types';
 
 interface HoroscopeCardProps {
@@ -40,8 +40,10 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
     } else {
       const newData = await getHoroscope(userSign);
       setData(newData);
-      storage.set(STORAGE_KEYS.HOROSCOPE_CACHE, newData);
+      if (await hasApiKey() && !['Sem chave', 'Indisponível'].includes(newData.mood)) {
+        storage.set(STORAGE_KEYS.HOROSCOPE_CACHE, newData);
       storage.set(STORAGE_KEYS.HOROSCOPE_DATE, today);
+      }
       setLoading(false);
     }
   };
@@ -58,7 +60,7 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
   if (!sign) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-2 animate-[fadeIn_0.5s] w-full px-6 overflow-hidden">
-        <p className={`text-[9px] uppercase tracking-widest opacity-70 ${textColor}`}>Escolha seu Signo</p>
+        <p className={`text-[11px] uppercase tracking-widest opacity-70 ${textColor}`}>Escolha seu Signo</p>
         <select 
           onChange={(e) => handleSignSelect(e.target.value)}
           className={`
@@ -84,8 +86,8 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
       ) : (
         <div className="w-full px-4 text-center flex flex-col items-center justify-center h-full gap-2">
           <div className="flex items-center gap-2 flex-shrink-0">
-            <span className={`text-[9px] font-bold uppercase tracking-widest ${accentColor}`}>{sign}</span>
-            <span className={`text-[8px] px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-white/10' : 'bg-black/5'} ${textColor} opacity-70`}>
+            <span className={`text-[11px] font-bold uppercase tracking-widest ${accentColor}`}>{sign}</span>
+            <span className={`text-[11px] px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-white/10' : 'bg-black/5'} ${textColor} opacity-70`}>
               {data?.mood}
             </span>
           </div>
@@ -98,8 +100,9 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
 
           <button 
             onClick={() => setSign(null)} 
-            className={`absolute top-2 right-2 p-1.5 opacity-0 group-hover:opacity-100 transition-opacity ${textColor}`}
-            title="Alterar Signo"
+            className={`absolute top-2 right-2 p-1.5 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 transition-opacity ${textColor}`}
+            title="Alterar signo"
+            aria-label="Alterar signo"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
           </button>

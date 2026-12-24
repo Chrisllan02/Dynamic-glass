@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { GlassCard } from './GlassCard';
 import { storage, STORAGE_KEYS } from '../services/storageService';
 import { CalendarEvent } from '../types';
+import { parseIcs, mergeEvents, MAX_ICS_BYTES } from '../services/icsParser';
 import { uiSounds } from '../services/soundService';
 
 interface CalendarWidgetProps {
@@ -20,8 +21,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
   const [newEventTitle, setNewEventTitle] = useState('');
   
   const [showImport, setShowImport] = useState(false);
-  const [icsUrl, setIcsUrl] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
 
   useEffect(() => {
     setExpanded(false);
@@ -46,76 +46,28 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   };
 
-  const parseICS = (icsData: string) => {
-      const newEvents: Record<string, CalendarEvent[]> = { ...events };
-      const lines = icsData.split(/\r\n|\n|\r/);
-      let inEvent = false;
-      let currentEvent: any = {};
-
-      const formatDateKey = (icsDate: string) => {
-          if (!icsDate) return null;
-          const year = icsDate.substring(0, 4);
-          const month = icsDate.substring(4, 6);
-          const day = icsDate.substring(6, 8);
-          return `${year}-${month}-${day}`;
-      };
-
-      for (const line of lines) {
-          if (line.startsWith('BEGIN:VEVENT')) {
-              inEvent = true;
-              currentEvent = {};
-          } else if (line.startsWith('END:VEVENT')) {
-              inEvent = false;
-              if (currentEvent.DTSTART && currentEvent.SUMMARY) {
-                  const key = formatDateKey(currentEvent.DTSTART);
-                  if (key) {
-                      if (!newEvents[key]) newEvents[key] = [];
-                      const exists = newEvents[key].some(e => e.title === currentEvent.SUMMARY);
-                      if (!exists) {
-                          newEvents[key].push({
-                              id: Date.now() + Math.random().toString(),
-                              title: currentEvent.SUMMARY,
-                              date: key,
-                              completed: false
-                          });
-                      }
-                  }
-              }
-          } else if (inEvent) {
-              const [key, ...valueParts] = line.split(':');
-              const value = valueParts.join(':');
-              if (key.includes('DTSTART')) currentEvent.DTSTART = value;
-              if (key.includes('SUMMARY')) currentEvent.SUMMARY = value;
-          }
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const input = e.target;
+      const file = input.files?.[0];
+      if (!file) return;
+      input.value = '';
+      if (file.size > MAX_ICS_BYTES) {
+          setImportMessage('O arquivo passa de 1 MB. Exporte um período menor.');
+          return;
       }
-      return newEvents;
-  };
-
-  const handleImportICS = async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!icsUrl) return;
-      
-      setIsImporting(true);
-      uiSounds.click();
-
       try {
-          const response = await fetch(icsUrl);
-          if (!response.ok) throw new Error("Falha ao baixar calendário");
-          
-          const text = await response.text();
-          const parsedEvents = parseICS(text);
-          
-          saveEvents(parsedEvents);
-          setIsImporting(false);
-          setShowImport(false);
-          setIcsUrl('');
+          const parsed = parseIcs(await file.text());
+          if (!parsed.length) {
+              setImportMessage('Nenhum evento encontrado no arquivo.');
+              return;
+          }
+          const { events: merged, added } = mergeEvents(events, parsed);
+          saveEvents(merged);
+          setImportMessage(added ? `Eventos importados: ${added}.` : 'Esses eventos já estavam na agenda.');
           uiSounds.success();
-          alert('Calendário sincronizado com sucesso!');
-      } catch (error) {
-          console.error("Import Error", error);
+      } catch {
+          setImportMessage('Não foi possível ler o arquivo.');
           uiSounds.error();
-          setIsImporting(false);
-          alert('Erro ao importar. Verifique se a URL é um link .ics público válido ou se o servidor permite acesso direto (CORS).');
       }
   };
 
@@ -284,13 +236,13 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
                 <div className="p-5 animate-[fadeIn_0.3s_ease-out_0.1s_both] cursor-default" onClick={(e) => e.stopPropagation()}>
                     
                     <div className="flex items-center justify-between mb-5">
-                        <button onClick={handlePrevMonth} className={`p-1.5 rounded-full transition-colors ${btnHover} ${textSecondary} flex items-center`}>
+                        <button aria-label="Mês anterior" onClick={handlePrevMonth} className={`p-1.5 rounded-full transition-colors ${btnHover} ${textSecondary} flex items-center`}>
                              <span className="material-symbols-outlined !text-[20px]">chevron_left</span>
                         </button>
                         <span className={`text-sm font-bold uppercase tracking-wider ${textPrimary}`}>
                             {monthNames[displayDate.getMonth()]} {displayDate.getFullYear()}
                         </span>
-                        <button onClick={handleNextMonth} className={`p-1.5 rounded-full transition-colors ${btnHover} ${textSecondary} flex items-center`}>
+                        <button aria-label="Próximo mês" onClick={handleNextMonth} className={`p-1.5 rounded-full transition-colors ${btnHover} ${textSecondary} flex items-center`}>
                              <span className="material-symbols-outlined !text-[20px]">chevron_right</span>
                         </button>
                     </div>
@@ -329,34 +281,23 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
                             </h3>
                             <button 
                                 onClick={() => setShowImport(!showImport)}
-                                className={`text-[9px] uppercase font-bold text-blue-400 hover:underline`}
+                                className={`text-[11px] uppercase font-bold text-blue-400 hover:underline min-h-[32px] focus-visible:outline focus-visible:outline-2`}
                             >
-                                {showImport ? 'Cancelar' : 'Sincronizar'}
+                                {showImport ? 'Fechar' : 'Importar .ics'}
                             </button>
                         </div>
 
                         {showImport && (
-                            <div className="mb-4 animate-[fadeIn_0.3s_ease-out]">
-                                <form onSubmit={handleImportICS} className="flex flex-col gap-2">
-                                    <input 
-                                        type="text" 
-                                        value={icsUrl}
-                                        onChange={(e) => setIcsUrl(e.target.value)}
-                                        placeholder="Cole a URL pública do .ics..."
-                                        className={`w-full px-3 py-2 rounded-lg text-xs outline-none transition-colors ${inputBg}`}
-                                        autoFocus
-                                    />
-                                    <div className="flex gap-2">
-                                        <button 
-                                            type="submit" 
-                                            disabled={!icsUrl || isImporting}
-                                            className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-colors ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 text-white'}`}
-                                        >
-                                            {isImporting ? 'Baixando...' : 'Importar'}
-                                        </button>
-                                        <a href="https://support.google.com/calendar/answer/37648?hl=pt-BR" target="_blank" rel="noreferrer" className="text-[10px] opacity-60 hover:opacity-100 flex items-center px-1">Ajuda?</a>
-                                    </div>
-                                </form>
+                            <div className={`mb-4 flex flex-col gap-2 text-[11px] ${textSecondary}`}>
+                                <input
+                                    type="file"
+                                    accept=".ics,text/calendar"
+                                    aria-label="Arquivo de calendário .ics"
+                                    onChange={handleImportFile}
+                                    className={`w-full min-h-[32px] rounded-lg text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${textPrimary}`}
+                                />
+                                <p>Google Agenda: Configurações, Importar e exportar, Exportar, e abra o .zip. Outlook: salve o calendário como .ics. Apple: Arquivo, Exportar.</p>
+                                <p role="status">{importMessage}</p>
                             </div>
                         )}
 
@@ -369,15 +310,16 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
                                 currentEvents.map(ev => (
                                     <div key={ev.id} className={`group flex items-center gap-2 p-2 rounded-lg transition-colors border border-transparent ${isDarkMode ? 'hover:bg-white/10 hover:border-white/20' : 'hover:bg-black/5 hover:border-black/5'}`}>
                                         <button 
+                                            aria-label="Concluir evento"
                                             onClick={() => toggleEventComplete(ev.id)}
                                             className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${ev.completed ? 'bg-blue-500 border-blue-500' : `border-current opacity-50 hover:opacity-100`}`}
                                         >
                                              {ev.completed && <span className="material-symbols-outlined !text-[12px] text-white">check</span>}
                                         </button>
                                         <span className={`text-sm flex-1 truncate ${ev.completed ? 'line-through opacity-50' : ''} ${textPrimary}`}>
-                                            {ev.title}
+                                            {ev.time ? `${ev.time} ` : ''}{ev.title}
                                         </span>
-                                        <button onClick={() => handleDeleteEvent(ev.id)} className={`opacity-0 group-hover:opacity-100 transition-opacity ${isDarkMode ? 'text-red-400' : 'text-red-500'}`}>
+                                        <button aria-label="Excluir evento" onClick={() => handleDeleteEvent(ev.id)} className={`opacity-0 focus-visible:opacity-100 group-hover:opacity-100 transition-opacity ${isDarkMode ? 'text-red-400' : 'text-red-500'}`}>
                                              <span className="material-symbols-outlined !text-[16px]">delete</span>
                                         </button>
                                     </div>
@@ -394,7 +336,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
                                     placeholder="Novo evento..."
                                     className={`flex-1 px-3 py-2 rounded-lg text-xs outline-none transition-colors ${inputBg}`}
                                 />
-                                <button type="submit" disabled={!newEventTitle.trim()} className={`px-3 rounded-lg transition-colors disabled:opacity-30 flex items-center justify-center ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}>
+                                <button type="submit" aria-label="Adicionar evento" disabled={!newEventTitle.trim()} className={`px-3 rounded-lg transition-colors disabled:opacity-30 flex items-center justify-center ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}>
                                      <span className="material-symbols-outlined !text-[16px]">add</span>
                                 </button>
                             </form>

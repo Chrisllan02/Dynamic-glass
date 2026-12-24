@@ -126,9 +126,9 @@ export type ModuleMode = 'off' | 'widget' | 'carousel';
 
 export type ModuleConfig = Record<ModuleId, ModuleMode>;
 
-export type IslandAppId = 'music' | 'soundscapes' | 'focus-timer' | 'calculator' | 'translate' | 'camera' | 'calendar';
+export type IslandAppId = 'focus-timer' | 'calculator' | 'translate' | 'camera' | 'calendar';
 
-export type IslandState = 'idle' | 'menu' | 'music' | 'focus-timer' | 'ask-ai' | 'calculator' | 'translate' | 'camera' | 'soundscapes' | 'calendar';
+export type IslandState = 'idle' | 'menu' | 'ask-ai' | IslandAppId;
 
 export interface IslandConfig {
   enabledApps: IslandAppId[];

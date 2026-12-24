@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { storage, STORAGE_KEYS } from '../services/storageService';
-import { getTechFact } from '../services/geminiService';
+import { getTechFact, hasApiKey } from '../services/geminiService';
 import { TechFactData } from '../types';
 
 interface TechFactCardProps {
@@ -23,8 +23,10 @@ export const TechFactCard: React.FC<TechFactCardProps> = ({ isDarkMode }) => {
       } else {
         const newData = await getTechFact();
         setData(newData);
+        if (await hasApiKey() && !['Sem chave', 'Indisponível'].includes(newData.category)) {
         storage.set(STORAGE_KEYS.TECH_FACT_CACHE, newData);
         storage.set(STORAGE_KEYS.TECH_FACT_DATE, today);
+      }
         setLoading(false);
       }
     };
@@ -44,7 +46,7 @@ export const TechFactCard: React.FC<TechFactCardProps> = ({ isDarkMode }) => {
       ) : (
         <div className="w-full px-4 text-center flex flex-col items-center justify-center h-full gap-2">
            <div className="flex items-center gap-2 flex-shrink-0">
-             <span className={`text-[9px] font-bold uppercase tracking-widest ${accentColor}`}>
+             <span className={`text-[11px] font-bold uppercase tracking-widest ${accentColor}`}>
                Trivia • {data?.category}
              </span>
            </div>

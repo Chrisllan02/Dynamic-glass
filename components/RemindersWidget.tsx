@@ -95,13 +95,13 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                          </div>
                          {expanded && (
                              <div className={`overflow-hidden transition-all duration-500 ${expanded ? 'max-h-10 opacity-100' : 'max-h-0 opacity-0'}`}>
-                                <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>
+                                <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>
                                     {activeCount} pendentes
                                 </span>
                              </div>
                          )}
                          {!expanded && (
-                             <span className={`text-[10px] mt-1 whitespace-nowrap block ${textSecondary}`}>
+                             <span className={`text-[11px] mt-1 whitespace-nowrap block ${textSecondary}`}>
                                  Alertas
                              </span>
                          )}
@@ -137,7 +137,7 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                                         }
                                     `}
                                 >
-                                    <button 
+                                    <button aria-label="Concluir lembrete" 
                                         onClick={() => toggleReminder(item.id)}
                                         className={`
                                             w-4 h-4 rounded-full border flex items-center justify-center transition-all duration-300
@@ -154,9 +154,9 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                                     <span className={`text-sm flex-1 leading-tight transition-all duration-300 ${item.completed ? textCompleted : textPrimary}`}>
                                         {item.text}
                                     </span>
-                                    <button 
+                                    <button aria-label="Excluir lembrete" 
                                         onClick={() => deleteReminder(item.id)}
-                                        className={`opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity`}
+                                        className={`opacity-0 focus-visible:opacity-100 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity`}
                                     >
                                          <span className="material-symbols-outlined !text-[16px]">delete</span>
                                     </button>
@@ -174,6 +174,7 @@ export const RemindersWidget: React.FC<RemindersWidgetProps> = ({ isDarkMode, fo
                             className={`flex-1 px-3 py-2 rounded-lg text-xs outline-none transition-colors ${inputBg}`}
                         />
                         <button 
+                            aria-label="Adicionar lembrete"
                             type="submit"
                             disabled={!newReminder.trim()}
                             className={`px-3 rounded-lg transition-colors disabled:opacity-30 flex items-center justify-center ${isDarkMode ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}

@@ -1,20 +1,44 @@
 # Dynamic Glass
 
-Extensão do Chrome que substitui a Nova Guia por uma interface de vidro líquido, com ilha dinâmica, fundos animados e integração opcional com o Gemini.
+Duas extensões do Chrome feitas no mesmo projeto:
 
-## Rodar localmente
+| Extensão | O que faz | Código | Pasta gerada |
+|---|---|---|---|
+| **Dynamic Glass Ilha** | Ilha flutuante que acompanha a pessoa em qualquer site, com música, foco e agenda | `island/` | `dist/island` |
+| **Dynamic Glass Nova Aba** | Nova aba com visual de vidro, relógio, busca, atalhos, agenda, clima e fundos animados | raiz, `components/`, `hooks/`, `services/` | `dist/newtab` |
+
+São duas porque a Chrome Web Store não aceita, na mesma extensão, trocar a nova aba e fazer outra coisa. O detalhe e os textos da loja estão em [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md).
+
+## Rodar
 
 ```bash
 npm install
-npm run dev
-```
-
-## Gerar a extensão
-
-```bash
+npm test
 npm run build
+npm run zip
 ```
 
-Depois, em `chrome://extensions`, ative o modo do desenvolvedor e carregue a pasta `dist`.
+`npm run build` gera as duas pastas. `npm run zip` gera os dois arquivos para enviar à loja, em `release/`.
 
-A chave do Gemini é informada pelo usuário nas configurações da extensão e fica só no armazenamento local do navegador.
+Para testar no Chrome: abra `chrome://extensions`, ative o modo do desenvolvedor, clique em "Carregar sem compactação" e escolha `dist/island` ou `dist/newtab`. As duas podem ficar instaladas juntas.
+
+## Como a ilha funciona
+
+```
+aba com som ──► núcleo da extensão ──► armazenamento do navegador ──► todas as abas
+   (lê a mídia)     (background.ts)        (timer, agenda, mídia)        (Island.tsx)
+```
+
+- O núcleo é o único que altera os dados. As abas mandam pedidos, e cada pedido é conferido em `island/lib/validate.ts`.
+- O timer guarda a hora de término, não uma contagem. Por isso continua certo com a aba fechada.
+- A ilha fica isolada da página: o site não altera o visual dela nem lê o conteúdo.
+
+## Regras para não ser recusada na loja
+
+- Cada extensão faz uma coisa só. Função nova na nova aba não vai para a ilha, e vice-versa.
+- Permissão nova só com um recurso visível que precise dela, e com a justificativa escrita em `CHROMEWEBSTORE.md`.
+- Nada carregado de fora: código, fontes, imagens de fundo e animações vão dentro do pacote.
+- Dado novo guardado ou enviado exige atualizar `PRIVACIDADE.md` e as páginas de privacidade dos pacotes.
+- Versão nova: altere em `package.json`, `public/manifest.json` e `island/public/manifest.json`.
+
+A chave do Gemini é informada pela própria pessoa nos ajustes da Nova Aba e fica só no navegador dela.

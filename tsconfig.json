@@ -23,6 +23,6 @@
     /* Chrome Types */
     "types": ["chrome", "vite/client"]
   },
-  "include": ["src", "components", "hooks", "services", "types.ts", "App.tsx", "index.tsx"],
+  "include": ["src", "components", "hooks", "services", "types.ts", "App.tsx", "index.tsx", "island"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

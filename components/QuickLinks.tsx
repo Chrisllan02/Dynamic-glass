@@ -8,8 +8,19 @@ interface QuickLinksProps {
   links: QuickLink[];
 }
 
+const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
+
+const hostColor = (url: string) => {
+  let host = url;
+  try { host = new URL(url).hostname; } catch { host = url; }
+  let h = 0;
+  for (let i = 0; i < host.length; i++) h = (h * 31 + host.charCodeAt(i)) % 360;
+  return `hsl(${h} 60% 32%)`;
+};
+
 export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links }) => {
-  if (links.length === 0) return null;
+  const safeLinks = links.filter(l => isWebUrl(l.url));
+  if (safeLinks.length === 0) return null;
 
   const getInitial = (name: string) => name ? name.charAt(0).toUpperCase() : '?';
 
@@ -26,7 +37,7 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
                     </svg>
                 );
             }
-            if (trimmedIcon.startsWith('http') || trimmedIcon.startsWith('data:')) {
+            if (trimmedIcon.startsWith('data:image/')) {
                 return (
                     <img src={trimmedIcon} alt={link.name} className="w-6 h-6 object-contain" loading="lazy" />
                 );
@@ -37,28 +48,10 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
         }
     }
 
-    const faviconUrl = `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(link.url)}&size=64`;
-    
     return (
-        <div className="relative w-full h-full flex items-center justify-center">
-            <img 
-                src={faviconUrl} 
-                alt={link.name} 
-                className="w-5 h-5 object-contain z-10 group-hover:scale-110 transition-transform duration-300"
-                loading="lazy"
-                onError={(e) => { 
-                    e.currentTarget.style.display = 'none';
-                    const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-                    if (fallback) fallback.style.opacity = '1';
-                }}
-            />
-            <span 
-                className={`absolute inset-0 flex items-center justify-center text-[14px] font-black tracking-tighter opacity-0 transition-opacity ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}
-                style={{ opacity: 0 }}
-            >
-                {getInitial(link.name)}
-            </span>
-        </div>
+        <span aria-hidden="true" className="w-7 h-7 rounded-lg flex items-center justify-center text-sm font-bold text-white" style={{ backgroundColor: hostColor(link.url) }}>
+            {getInitial(link.name)}
+        </span>
     );
   };
 
@@ -70,14 +63,15 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
                 className="!rounded-full mx-auto shadow-[0_20px_50px_-15px_rgba(0,0,0,0.5)] backdrop-blur-[40px] border-white/20"
             >
                 <div className="flex flex-row items-center justify-center gap-4 px-5 py-3">
-                    {links.map((link) => (
+                    {safeLinks.map((link) => (
                         <a
                         key={link.id}
                         href={link.url}
                         target="_self"
                         rel="noreferrer"
-                        className="group relative flex flex-col items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] hover:-translate-y-2 hover:scale-110"
+                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-2xl group relative flex flex-col items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] hover:-translate-y-2 hover:scale-110"
                         title={link.name}
+                        aria-label={link.name}
                         >
                             <div className={`
                                 w-11 h-11 rounded-2xl flex items-center justify-center

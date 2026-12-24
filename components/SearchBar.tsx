@@ -1,77 +1,121 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { uiSounds } from '../services/soundService';
+import { storage, STORAGE_KEYS } from '../services/storageService';
+
+declare var chrome: any;
+
+type Suggestion = { text: string; type: 'link' | 'bookmark'; url: string };
+
+const toWebUrl = (raw: string): string | null => {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+};
 
 interface SearchBarProps {
   isDarkMode?: boolean;
+  links?: { name: string; url: string }[];
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true }) => {
+export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links = [] }) => {
   const [query, setQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<{ text: string, type: 'google' | 'bookmark', url?: string }[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [hasBookmarks, setHasBookmarks] = useState(false);
+  const [hasKey, setHasKey] = useState(false);
+  const [notice, setNotice] = useState('');
+  const recognitionRef = useRef<any>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>();
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isListening, setIsListening] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const canAskBookmarks = typeof chrome !== 'undefined' && !!chrome.permissions;
+
   useEffect(() => {
-    if (!query.trim()) {
-        setSuggestions([]);
-        return;
+    let alive = true;
+    const readKey = () => {
+      storage.get<string>(STORAGE_KEYS.USER_API_KEY).then(k => { if (alive) setHasKey(!!k); });
+    };
+    readKey();
+    window.addEventListener('lumina-apikey-changed', readKey);
+    if (typeof chrome !== 'undefined' && chrome.permissions) {
+      chrome.permissions.contains({ permissions: ['bookmarks'] }, (ok: boolean) => { if (alive) setHasBookmarks(!!ok); });
     }
-
-    const timer = setTimeout(async () => {
-        const results: { text: string, type: 'google' | 'bookmark', url?: string }[] = [];
-        
-        // @ts-ignore
-        if (typeof chrome !== 'undefined' && chrome.bookmarks) {
-             // @ts-ignore
-             const bookmarkResults = await new Promise<any[]>((resolve) => {
-                 // @ts-ignore
-                 chrome.bookmarks.search(query, (res) => resolve(res || []));
-             });
-             
-             bookmarkResults.slice(0, 3).forEach((b: any) => {
-                 if (b.url) results.push({ text: b.title, type: 'bookmark', url: b.url });
-             });
-        }
-
-        try {
-            const res = await fetch(`https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(query)}`);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data) && data.length > 1) {
-                    data[1].slice(0, 5).forEach((s: string) => results.push({ text: s, type: 'google' }));
-                }
-            }
-        } catch (error) {
-            console.warn("Autosuggest blocked", error);
-        }
-        
-        setSuggestions(results);
-    }, 200);
-
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => {
+      alive = false;
+      window.removeEventListener('lumina-apikey-changed', readKey);
+      recognitionRef.current?.abort();
+      clearTimeout(blurTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
-      setShowSuggestions(isFocused && suggestions.length > 0);
-  }, [isFocused, suggestions]);
+    const term = query.trim().toLowerCase();
+    if (!term) {
+      setSuggestions([]);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      const results: Suggestion[] = [];
+      links
+        .filter(l => toWebUrl(l.url) && `${l.name} ${l.url}`.toLowerCase().includes(term))
+        .slice(0, 4)
+        .forEach(l => results.push({ text: l.name, type: 'link', url: l.url }));
+      if (hasBookmarks && typeof chrome !== 'undefined' && chrome.bookmarks) {
+        const found = await new Promise<any[]>(resolve => chrome.bookmarks.search(term, (r: any[]) => resolve(r || [])));
+        found
+          .filter(b => b.url && toWebUrl(b.url))
+          .slice(0, 4)
+          .forEach(b => results.push({ text: b.title || b.url, type: 'bookmark', url: b.url }));
+      }
+      if (alive) setSuggestions(results);
+    }, 150);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [query, hasBookmarks, links]);
+
+  const enableBookmarks = () => {
+    chrome.permissions.request({ permissions: ['bookmarks'] }, (granted: boolean) => setHasBookmarks(!!granted));
+  };
+
+  useEffect(() => {
+      setShowSuggestions(isFocused && !!query.trim() && (suggestions.length > 0 || (!hasBookmarks && canAskBookmarks)));
+  }, [isFocused, suggestions, query, hasBookmarks, canAskBookmarks]);
 
   const handleSearch = useCallback((e?: React.FormEvent, overrideQuery?: string, overrideUrl?: string) => {
     if (e) e.preventDefault();
-    if (overrideUrl) { window.location.href = overrideUrl; return; }
-
-    const finalQuery = overrideQuery || query;
-    if (finalQuery.trim()) {
-      if (/^(http|https):\/\/[^ "]+$/.test(finalQuery)) {
-          window.location.href = finalQuery;
-      } else if (/^[^ "]+\.[a-z]{2,}(?:\/[^ "]*)?$/.test(finalQuery)) {
-           window.location.href = `https://${finalQuery}`;
-      } else {
-          window.location.href = `https://www.google.com/search?q=${encodeURIComponent(finalQuery)}`;
-      }
+    setNotice('');
+    if (overrideUrl) {
+      const safe = toWebUrl(overrideUrl);
+      if (safe) window.location.href = safe;
+      return;
+    }
+    const text = (overrideQuery || query).trim();
+    if (!text) return;
+    if (/^https?:\/\/\S+$/i.test(text)) {
+      const safe = toWebUrl(text);
+      if (safe) window.location.href = safe;
+      return;
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(javascript|data|file|chrome|about|vbscript|blob):\S/i.test(text)) {
+      setNotice('Só é possível abrir endereços http ou https.');
+      return;
+    }
+    if (/^[^\s\/?#@]+\.[a-z]{2,}(?::\d+)?(?:[\/?#]\S*)?$/i.test(text)) {
+      const safe = toWebUrl(`https://${text}`);
+      if (safe) window.location.href = safe;
+      return;
+    }
+    if (typeof chrome !== 'undefined' && chrome.search) {
+      chrome.search.query({ text, disposition: 'CURRENT_TAB' });
+    } else {
+      setNotice('A busca só funciona com a extensão instalada.');
     }
   }, [query]);
 
@@ -79,7 +123,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true }) => {
       // @ts-ignore
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
+          recognitionRef.current?.abort();
           const recognition = new SpeechRecognition();
+          recognitionRef.current = recognition;
           recognition.lang = 'pt-BR';
           recognition.onstart = () => setIsListening(true);
           recognition.onend = () => setIsListening(false);
@@ -115,7 +161,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true }) => {
   };
 
   return (
-    <div className="relative w-full max-w-[600px] mx-auto z-50" ref={containerRef}>
+    <div className="relative w-full max-w-[600px] mx-auto z-50" ref={containerRef} onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+        clearTimeout(blurTimer.current);
+        blurTimer.current = setTimeout(() => setIsFocused(false), 200);
+    }} onFocus={() => clearTimeout(blurTimer.current)}>
       <div className={`transition-all duration-500 ${isFocused ? 'scale-[1.02]' : ''}`}>
         <form 
           onSubmit={handleSearch} 
@@ -139,56 +189,54 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true }) => {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSelectedIndex(-1); }}
             onFocus={() => setIsFocused(true)}
-            onBlur={() => setTimeout(() => setIsFocused(false), 200)}
+            aria-label="Pesquisar ou digitar um endereço"
             onKeyDown={handleKeyDown}
             className={`flex-grow bg-transparent border-none outline-none text-[16px] h-full font-medium ${isDarkMode ? 'text-white placeholder-white/40' : 'text-slate-800 placeholder-slate-400'}`}
-            placeholder={isListening ? "Ouvindo..." : "Pesquise ou digite um URL"}
+            placeholder={isListening ? "Ouvindo..." : "Pesquisar com o seu buscador ou digitar um endereço"}
           />
 
           <div className="flex items-center pr-3 gap-1 h-full">
             {query && (
-              <button type="button" onClick={() => setQuery('')} className={`p-2 hover:opacity-100 transition-opacity ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}><span className="material-symbols-outlined !text-[20px]">close</span></button>
+              <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className={`focus-visible:ring-2 focus-visible:ring-violet-400 rounded-full p-2 hover:opacity-100 transition-opacity ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}><span className="material-symbols-outlined !text-[20px]">close</span></button>
             )}
-            <button type="button" className={`p-2 transition-all rounded-full ${isListening ? 'bg-red-500 text-white animate-pulse' : (isDarkMode ? 'text-white/40 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100')}`} onClick={toggleVoiceSearch}><span className="material-symbols-outlined !text-[20px]">{isListening ? 'mic_off' : 'mic'}</span></button>
+            <button type="button" aria-label={isListening ? 'Ouvindo' : 'Buscar por voz'} className={`focus-visible:ring-2 focus-visible:ring-violet-400 p-2 transition-all rounded-full ${isListening ? 'bg-red-500 text-white animate-pulse' : (isDarkMode ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100')}`} onClick={toggleVoiceSearch}><span className="material-symbols-outlined !text-[20px]">{isListening ? 'mic_off' : 'mic'}</span></button>
             
-             <button 
-                onClick={handleAiSearch}
-                className="ai-mode-button ml-2" 
-                type="button"
-                title="Pesquisar com IA (Google Search Data)"
-             >
-                <div className="gradient-layer">
-                    <div className="rotating-gradient"></div>
-                </div>
-                <div className="inner-bg"></div>
-                <div className="button-content">
-                  <div className="icon">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                        <path d="M19 3l-1.6 3.6L14 8l3.4 1.4L19 13l1.6-3.6L24 8l-3.4-1.4z"/>
-                    </svg>
-                  </div>
-                  <div className="label">Modo IA</div>
-                </div>
-             </button>
+             {hasKey && (
+               <button
+                  type="button"
+                  onClick={handleAiSearch}
+                  className="ml-2 h-9 px-3 flex items-center gap-1.5 rounded-full bg-violet-700 hover:bg-violet-600 text-white text-xs font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+               >
+                  <span className="material-symbols-outlined !text-[16px]" aria-hidden="true">auto_awesome</span>
+                  Perguntar à IA
+               </button>
+             )}
           </div>
         </form>
 
+        {notice && <p role="alert" className={`mt-2 px-5 text-xs ${isDarkMode ? 'text-white/80' : 'text-slate-700'}`}>{notice}</p>}
+
         {showSuggestions && (
-          <div className={`absolute top-full mt-3 left-0 w-full py-2 rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-3xl animate-[fadeIn_0.3s_ease-out] ${isDarkMode ? 'bg-black/90 border-white/20' : 'bg-white border-slate-200'}`}>
+          <div className={`absolute top-full mt-3 left-0 w-full py-2 rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-3xl ${isDarkMode ? 'bg-black/90 border-white/20' : 'bg-white border-slate-200'}`}>
             {suggestions.map((s, i) => (
-                <div 
-                  key={i} 
-                  className={`px-5 py-3 flex items-center gap-4 cursor-pointer transition-all ${i === selectedIndex ? (isDarkMode ? 'bg-white/10' : 'bg-slate-100') : (isDarkMode ? 'hover:bg-white/5' : 'hover:bg-slate-50')}`}
-                  onClick={() => { setQuery(s.text); handleSearch(undefined, s.text, s.url); }}
+                <button
+                  type="button"
+                  key={i}
+                  className={`w-full text-left px-5 py-3 flex items-center gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 ${i === selectedIndex ? (isDarkMode ? 'bg-white/10' : 'bg-slate-100') : (isDarkMode ? 'hover:bg-white/5' : 'hover:bg-slate-50')}`}
+                  onClick={() => handleSearch(undefined, s.text, s.url)}
                 >
-                  <span className={`material-symbols-outlined !text-[18px] ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}>{s.type === 'bookmark' ? 'bookmark' : 'search'}</span>
-                  <div className="flex flex-col overflow-hidden">
+                  <span aria-hidden="true" className={`material-symbols-outlined !text-[18px] ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>{s.type === 'bookmark' ? 'bookmark' : 'link'}</span>
+                  <span className="flex flex-col overflow-hidden">
                       <span className={`text-sm truncate ${isDarkMode ? 'text-white' : 'text-slate-900'} ${i === selectedIndex ? 'font-bold' : 'font-medium'}`}>{s.text}</span>
-                      {s.type === 'bookmark' && <span className={`text-[10px] truncate opacity-50 ${isDarkMode ? 'text-white' : 'text-slate-500'}`}>{s.url}</span>}
-                  </div>
-                </div>
+                      <span className={`text-[11px] truncate ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>{s.url}</span>
+                  </span>
+                </button>
             ))}
+            {!hasBookmarks && canAskBookmarks && (
+              <button type="button" onClick={enableBookmarks} className={`mx-4 my-1 px-3 h-8 rounded-full border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${isDarkMode ? 'border-white/30 text-white/90 hover:bg-white/10' : 'border-slate-300 text-slate-700 hover:bg-slate-100'}`}>
+                Incluir meus favoritos na busca
+              </button>
+            )}
           </div>
         )}
       </div>

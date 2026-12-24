@@ -4,6 +4,11 @@ import { storage, STORAGE_KEYS } from './storageService';
 let audioCtx: AudioContext | null = null;
 let soundEnabled: boolean | null = null;
 
+const hasGesture = () => {
+  const activation = (navigator as any).userActivation;
+  return activation ? activation.hasBeenActive : true;
+};
+
 const initAudio = () => {
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -29,7 +34,7 @@ export const refreshSoundSettings = async () => {
 };
 
 const playTone = async (freq: number, type: OscillatorType, duration: number, vol: number = 0.1) => {
-  if (!(await checkEnabled())) return;
+  if (!(await checkEnabled()) || !hasGesture()) return;
   const ctx = initAudio();
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -48,7 +53,7 @@ const playTone = async (freq: number, type: OscillatorType, duration: number, vo
 };
 
 export const uiSounds = {
-  hover: () => playTone(800, 'sine', 0.05, 0.02),
+  hover: () => {},
   click: () => playTone(600, 'triangle', 0.1, 0.05),
   toggleOn: () => {
       playTone(400, 'sine', 0.1, 0.05);
