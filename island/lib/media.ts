@@ -297,6 +297,12 @@ export function startMediaReporter(send: Send): MediaReporter {
       if (!playing || (event.type !== 'play' && active && !active.paused)) return;
       adopt(element);
     }
+    if (audibleNow && (event.type === 'pause' || event.type === 'ended') && !playing && element.getRootNode() instanceof ShadowRoot) {
+      clearTimeout(retry);
+      retry = setTimeout(() => {
+        discover();
+      }, RETRY_MS);
+    }
     watchTitle();
     void report();
     later();

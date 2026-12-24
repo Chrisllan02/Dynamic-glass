@@ -18,7 +18,7 @@ Cada uma funciona sozinha e tem o seu próprio cadastro na loja. Uma não depend
 1. Conta de desenvolvedor da Chrome Web Store (taxa única cobrada pelo Google) com verificação em duas etapas.
 2. E-mail de contato, que fica público na página da extensão.
 3. Endereço público com a política de privacidade. O texto está em `PRIVACIDADE.md`.
-4. Capturas de tela em 1280x800 (pelo menos uma por extensão) e o bloco promocional de 440x280.
+4. Enviar as imagens: pelo menos uma captura de 1280x800 por extensão (obrigatória) e o bloco promocional de 440x280 (recomendado). As imagens geradas do produto real foram entregues em `imagens-da-loja.zip`, fora do repositório.
 5. Conferir o nome escolhido. Não use "Dynamic Island" no nome nem na descrição: é marca registrada da Apple.
 
 ## O que o revisor ainda pode questionar
@@ -75,7 +75,7 @@ Manter visível e à mão, em qualquer página, o que a pessoa tem em andamento:
 |---|---|
 | `storage` | Guarda no navegador as preferências, os sites em que a ilha foi ocultada, o timer e os itens da agenda, e mantém todas as abas mostrando a mesma informação. |
 | `alarms` | Encerra o timer de foco na hora certa e atualiza os minutos restantes no ícone, mesmo com a página em segundo plano. |
-| Acesso aos sites (`http://*/*` e `https://*/*`) | A ilha precisa aparecer na página em que a pessoa estiver, seja qual for o site. Na página, a extensão só desenha a ilha e verifica se há áudio ou vídeo tocando (título, artista, capa e tempo; se o site não informar, o título da página e o endereço do site) para oferecer o controle nas outras abas. Não lê o texto da página, formulários nem o que é digitado, e nada é enviado para fora do navegador. A pessoa pode ocultar a ilha por site, e ali a leitura da mídia também para, ou desligá-la de vez. |
+| Acesso aos sites (`http://*/*` e `https://*/*`) | A ilha precisa aparecer na página em que a pessoa estiver, seja qual for o site. Na página, a extensão só desenha a ilha e verifica se há áudio ou vídeo tocando (título, artista, capa e tempo; se o site não informar, o título da página e o endereço do site) para oferecer o controle nas outras abas. Não lê o texto da página, formulários nem o que é digitado, e nenhum dado da pessoa sai do navegador. Para mostrar a capa, baixa a imagem do endereço informado pelo próprio site. A pessoa pode ocultar a ilha por site, e ali a leitura da mídia também para, ou desligá-la de vez. |
 
 **Código remoto:** Não. Todo o código está no pacote.
 
