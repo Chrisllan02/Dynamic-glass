@@ -48,12 +48,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
     };
     readKey();
     window.addEventListener('lumina-apikey-changed', readKey);
-    if (typeof chrome !== 'undefined' && chrome.permissions) {
-      chrome.permissions.contains({ permissions: ['bookmarks'] }, (ok: boolean) => { if (alive) setHasBookmarks(!!ok); });
-    }
+    const permissions = typeof chrome !== 'undefined' ? chrome.permissions : undefined;
+    const readBookmarks = () => {
+      permissions?.contains({ permissions: ['bookmarks'] }, (ok: boolean) => { if (alive) setHasBookmarks(!!ok); });
+    };
+    readBookmarks();
+    permissions?.onAdded?.addListener(readBookmarks);
+    permissions?.onRemoved?.addListener(readBookmarks);
     return () => {
       alive = false;
       window.removeEventListener('lumina-apikey-changed', readKey);
+      permissions?.onAdded?.removeListener(readBookmarks);
+      permissions?.onRemoved?.removeListener(readBookmarks);
       recognitionRef.current?.abort();
       clearTimeout(blurTimer.current);
     };

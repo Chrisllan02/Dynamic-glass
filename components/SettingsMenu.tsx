@@ -104,6 +104,34 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
       if (initialTab && (TABS as string[]).includes(initialTab)) setActiveTab(initialTab as TabOption);
   }, [initialTab]);
 
+  const [bookmarksAllowed, setBookmarksAllowed] = useState(false);
+
+  useEffect(() => {
+      let alive = true;
+      if (typeof chrome !== 'undefined' && chrome.permissions) {
+          chrome.permissions.contains({ permissions: ['bookmarks'] }, (ok: boolean) => { if (alive) setBookmarksAllowed(!!ok); });
+      }
+      return () => { alive = false; };
+  }, []);
+
+  const removePermissions = async (permissions: string[]) => {
+      if (typeof chrome === 'undefined' || !chrome.permissions) return false;
+      try {
+          return await new Promise<boolean>(resolve => chrome.permissions.remove({ permissions }, (removed: boolean) => resolve(!chrome.runtime?.lastError && !!removed)));
+      } catch {
+          return false;
+      }
+  };
+
+  const handleStopBookmarks = async () => {
+      if (await removePermissions(['bookmarks'])) {
+          setBookmarksAllowed(false);
+          setDataMessage('Os favoritos não são mais usados na busca.');
+      } else {
+          setDataMessage('Não foi possível remover o acesso aos favoritos.');
+      }
+  };
+
   const handleExport = async () => {
       const data = JSON.parse(await storage.exportAll());
       delete data[STORAGE_KEYS.USER_API_KEY];
@@ -121,6 +149,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           setConfirmErase(true);
           return;
       }
+      await removePermissions(['bookmarks', 'topSites']);
       await storage.clear();
       location.reload();
   };
@@ -306,6 +335,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     <button type="button" onClick={() => onImportTopSites().then(setDataMessage)} className={`${styles.action}`}>Importar sites mais visitados</button>
                  )}
                  <button type="button" onClick={handleExport} className={styles.action}>Exportar meus dados</button>
+                 {bookmarksAllowed && (
+                    <button type="button" onClick={handleStopBookmarks} className={styles.action}>Parar de usar favoritos na busca</button>
+                 )}
                  <button type="button" onClick={handleErase} className={`${styles.action} ${confirmErase ? '!bg-red-700 !text-white' : ''}`}>
                     {confirmErase ? 'Confirmar: apagar tudo' : 'Apagar todos os meus dados'}
                  </button>
@@ -443,7 +475,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                       <li className="flex gap-2 text-[11px] leading-relaxed opacity-80">
                         <span className="text-blue-400">•</span>
                         <span>
-                            Quando você clica em um recurso de IA, enviamos ao Google Gemini só o necessário: a sua pergunta, o texto a traduzir, o signo (no horóscopo) ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. Nada é enviado sem você clicar.
+                            Quando você clica em um recurso de IA, enviamos ao Google Gemini só o necessário: a sua pergunta e as últimas mensagens da mesma conversa, o texto a traduzir, o signo (no horóscopo) ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. Nada é enviado sem você clicar.
                         </span>
                       </li>
                   </ul>

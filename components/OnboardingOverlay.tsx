@@ -88,7 +88,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onComplete
           </fieldset>
 
           <p className="text-xs leading-relaxed text-white/70">
-            Tudo fica neste navegador. O clima só consulta a internet se você escolher uma cidade ou permitir a localização.
+            Seus dados ficam neste navegador, e as preferências de aparência podem ser sincronizadas pela sua conta do Chrome. Busca, clima, voz e IA só usam a internet depois que você usa esses recursos.
           </p>
 
           <button type="submit" className="h-11 rounded-full bg-white text-slate-900 font-semibold hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-400">
