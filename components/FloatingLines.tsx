@@ -193,6 +193,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     }
   }
 
+  col = 0.62 * (1.0 - exp(-col / 0.62));
+
   fragColor = vec4(col, 1.0);
 }
 

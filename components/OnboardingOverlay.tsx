@@ -65,7 +65,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({ onComplete
               maxLength={40}
               onChange={(e) => setName(e.target.value)}
               placeholder="Seu nome"
-              className="text-xl text-center text-white placeholder-white/70 bg-transparent border-b-2 border-white/60 py-2 outline-none focus-visible:border-violet-400"
+              className="text-xl text-center text-white placeholder-white/70 bg-transparent border-b-2 border-white/60 py-2 outline-none rounded-t-lg focus-visible:border-violet-400 focus-visible:ring-2 focus-visible:ring-violet-400"
             />
           </label>
 

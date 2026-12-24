@@ -26,6 +26,14 @@ const Placeholder: React.FC<{ background: string }> = ({ background }) => (
   <div className="w-full h-full absolute inset-0" style={{ background }} aria-hidden="true" />
 );
 
+const CenterVeil: React.FC = () => (
+  <div
+    className="absolute inset-0 pointer-events-none"
+    style={{ background: 'radial-gradient(ellipse 48% 44% at 50% 45%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0) 100%)' }}
+    aria-hidden="true"
+  />
+);
+
 const THEME_DATA: Record<ThemeId | 'mix', { bg: string, colors: string[], blend: string }> = {
   default: { bg: '#f55702', colors: [], blend: 'normal' },
   nordic: { bg: '#1e90ff', colors: [], blend: 'normal' },
@@ -58,6 +66,7 @@ const AnimatedBackgroundBase: React.FC<{
     return (
       <Suspense fallback={<Placeholder background={isDarkMode ? '#050505' : '#f3f4f6'} />}>
         <Ballpit isDarkMode={isDarkMode} />
+        {isDarkMode && <CenterVeil />}
       </Suspense>
     );
   }
@@ -79,6 +88,7 @@ const AnimatedBackgroundBase: React.FC<{
           speed={1.5}
         />
         </Suspense>
+        {isDarkMode && <CenterVeil />}
         <div style={{
             position: 'absolute', 
             bottom: '10px', 
@@ -112,6 +122,7 @@ const AnimatedBackgroundBase: React.FC<{
             mixBlendMode={isDarkMode ? 'screen' : 'multiply'}
         />
         </Suspense>
+        {isDarkMode && <CenterVeil />}
       </div>
     );
   }
@@ -133,6 +144,7 @@ const AnimatedBackgroundBase: React.FC<{
           noiseIntensity={0.01}
         />
         </Suspense>
+        <CenterVeil />
       </div>
     );
   }

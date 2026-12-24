@@ -6,6 +6,8 @@ import { CalendarEvent } from '../types';
 import { parseIcs, mergeEvents, MAX_ICS_BYTES } from '../services/icsParser';
 import { uiSounds } from '../services/soundService';
 
+declare var chrome: any;
+
 interface CalendarWidgetProps {
   isDarkMode: boolean;
   focusMode?: boolean;
@@ -35,11 +37,19 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
         
     };
     loadEvents();
+
+    const handleStorageChange = (changes: any) => {
+        if (changes[STORAGE_KEYS.CALENDAR_EVENTS]) setEvents(changes[STORAGE_KEYS.CALENDAR_EVENTS].newValue || {});
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+        chrome.storage.onChanged.addListener(handleStorageChange);
+        return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+    }
   }, []);
 
-  const saveEvents = (updatedEvents: Record<string, CalendarEvent[]>) => {
-      setEvents(updatedEvents);
-      storage.set(STORAGE_KEYS.CALENDAR_EVENTS, updatedEvents);
+  const saveEvents = async (change: (fresh: Record<string, CalendarEvent[]>) => Record<string, CalendarEvent[]>) => {
+      setEvents(await storage.update<Record<string, CalendarEvent[]>>(STORAGE_KEYS.CALENDAR_EVENTS, fresh => change(fresh || {})));
   };
 
   const getDateKey = (date: Date) => {
@@ -56,14 +66,19 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
           return;
       }
       try {
-          const parsed = parseIcs(await file.text());
+          const { events: parsed, repeated } = parseIcs(await file.text());
           if (!parsed.length) {
               setImportMessage('Nenhum evento encontrado no arquivo.');
               return;
           }
-          const { events: merged, added } = mergeEvents(events, parsed);
-          saveEvents(merged);
-          setImportMessage(added ? `Eventos importados: ${added}.` : 'Esses eventos já estavam na agenda.');
+          let added = 0;
+          await saveEvents(fresh => {
+              const merged = mergeEvents(fresh, parsed);
+              added = merged.added;
+              return merged.events;
+          });
+          const note = repeated ? ` Eventos repetidos entram só na primeira data: ${repeated}.` : '';
+          setImportMessage(added ? `Eventos importados: ${added}.${note}` : 'Esses eventos já estavam na agenda.');
           uiSounds.success();
       } catch {
           setImportMessage('Não foi possível ler o arquivo.');
@@ -84,37 +99,27 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({ isDarkMode, focu
           completed: false
       };
 
-      const updatedEvents = { ...events };
-      if (!updatedEvents[key]) updatedEvents[key] = [];
-      updatedEvents[key] = [...updatedEvents[key], newEvent];
-
-      saveEvents(updatedEvents);
+      saveEvents(fresh => ({ ...fresh, [key]: [...(fresh[key] || []), newEvent] }));
       setNewEventTitle('');
   };
 
   const handleDeleteEvent = (eventId: string) => {
       uiSounds.click();
       const key = getDateKey(selectedDate);
-      if (!events[key]) return;
-      
-      const updatedEvents = { ...events };
-      updatedEvents[key] = updatedEvents[key].filter(ev => ev.id !== eventId);
-      
-      if (updatedEvents[key].length === 0) delete updatedEvents[key];
-
-      saveEvents(updatedEvents);
+      saveEvents(fresh => {
+          const updatedEvents = { ...fresh, [key]: (fresh[key] || []).filter(ev => ev.id !== eventId) };
+          if (updatedEvents[key].length === 0) delete updatedEvents[key];
+          return updatedEvents;
+      });
   };
 
   const toggleEventComplete = (eventId: string) => {
     uiSounds.click();
     const key = getDateKey(selectedDate);
-    if (!events[key]) return;
-
-    const updatedEvents = { ...events };
-    updatedEvents[key] = updatedEvents[key].map(ev => 
-        ev.id === eventId ? { ...ev, completed: !ev.completed } : ev
-    );
-    saveEvents(updatedEvents);
+    saveEvents(fresh => ({
+        ...fresh,
+        [key]: (fresh[key] || []).map(ev => (ev.id === eventId ? { ...ev, completed: !ev.completed } : ev))
+    }));
   };
 
   useEffect(() => {

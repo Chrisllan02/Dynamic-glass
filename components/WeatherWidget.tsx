@@ -174,15 +174,17 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
     reload();
   };
 
-  const panel = `pointer-events-auto w-[260px] rounded-[24px] p-4 flex flex-col gap-2 text-xs border ${isDarkMode ? 'bg-black/60 border-white/20 text-white' : 'bg-white/90 border-black/10 text-slate-800'}`;
-  const button = 'min-h-[32px] px-3 rounded-lg font-bold bg-blue-700 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300 disabled:opacity-60';
+  const panel = `pointer-events-auto w-[260px] rounded-[24px] p-4 flex flex-col gap-2 text-xs border backdrop-blur-2xl shadow-lg ${isDarkMode ? 'bg-black/70 border-white/15 text-white' : 'bg-white/90 border-black/10 text-slate-800'}`;
+  const ring = `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${isDarkMode ? 'focus-visible:outline-white' : 'focus-visible:outline-slate-800'}`;
+  const glass = `border ${isDarkMode ? 'bg-white/10 border-white/15 hover:bg-white/20' : 'bg-black/5 border-black/15 hover:bg-black/10'}`;
+  const quiet = `min-h-[32px] flex items-center gap-1.5 self-start px-2 -ml-2 rounded-full font-medium transition-colors disabled:opacity-60 ${isDarkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'} ${ring}`;
 
   if (!loading && error) {
     return (
       <div className={panel} role="alert">
         <p>Não foi possível carregar o clima.</p>
-        <button type="button" className={button} onClick={reload}>Tentar de novo</button>
-        <button type="button" className="min-h-[32px] underline focus-visible:outline focus-visible:outline-2" onClick={changePlace}>Trocar local</button>
+        <button type="button" className={`min-h-[32px] px-3 rounded-full font-bold transition-colors ${glass} ${ring}`} onClick={reload}>Tentar de novo</button>
+        <button type="button" className={quiet} onClick={changePlace}>Trocar local</button>
       </div>
     );
   }
@@ -190,7 +192,7 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
   if (!loading && !weather) {
     return (
       <div className={panel}>
-        <p>Escolha um lugar para ver o clima.</p>
+        <p className="font-medium">Ver o clima da sua cidade</p>
         <form onSubmit={submitCity} className="flex gap-2">
           <input
             type="text"
@@ -199,11 +201,16 @@ export const WeatherWidget: React.FC<WeatherWidgetProps> = ({ isDarkMode, focusM
             aria-label="Cidade"
             placeholder="Cidade"
             maxLength={80}
-            className="min-w-0 flex-1 min-h-[32px] px-2 rounded-lg bg-transparent border border-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
+            className={`min-w-0 flex-1 h-8 px-3 rounded-full border ${isDarkMode ? 'bg-white/10 border-white/15 text-white placeholder-white/80' : 'bg-black/5 border-black/15 text-slate-800 placeholder-slate-600'} ${ring}`}
           />
-          <button type="submit" className={button} disabled={busy || !query.trim()}>Buscar</button>
+          <button type="submit" aria-label="Buscar cidade" title="Buscar cidade" className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center transition-colors disabled:cursor-default ${glass} ${ring}`} disabled={busy || !query.trim()}>
+            <span aria-hidden="true" className="material-symbols-outlined !text-[18px]">search</span>
+          </button>
         </form>
-        <button type="button" className={button} disabled={busy} onClick={locate}>Usar minha localização</button>
+        <button type="button" className={quiet} disabled={busy} onClick={locate}>
+          <span aria-hidden="true" className="material-symbols-outlined !text-[16px]">my_location</span>
+          Usar minha localização
+        </button>
         {message && <p role="status">{message}</p>}
       </div>
     );

@@ -46,15 +46,17 @@ const parseStart = (value: string, params: string): { date: string; time?: strin
   };
 };
 
-export const parseIcs = (text: string): CalendarEvent[] => {
+export const parseIcs = (text: string): { events: CalendarEvent[]; repeated: number } => {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
   const events: CalendarEvent[] = [];
   const seen = new Set<string>();
   let current: { title?: string; start?: { date: string; time?: string } } | null = null;
   let nested = 0;
+  let repeats = false;
+  let repeated = 0;
   for (const line of lines) {
     const upper = line.trim().toUpperCase();
-    if (upper === 'BEGIN:VEVENT') { current = {}; nested = 0; continue; }
+    if (upper === 'BEGIN:VEVENT') { current = {}; nested = 0; repeats = false; continue; }
     if (!current) continue;
     if (upper.startsWith('BEGIN:')) { nested++; continue; }
     if (upper === 'END:VEVENT') {
@@ -65,6 +67,7 @@ export const parseIcs = (text: string): CalendarEvent[] => {
       if (seen.has(key)) continue;
       seen.add(key);
       events.push({ id: `ics-${events.length}-${start.date}-${start.time ?? ''}-${Date.now()}`, title, ...start, completed: false });
+      if (repeats) repeated++;
       if (events.length >= MAX_ICS_EVENTS) break;
       continue;
     }
@@ -73,10 +76,11 @@ export const parseIcs = (text: string): CalendarEvent[] => {
     const m = /^([A-Za-z-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:]*))*):(.*)$/.exec(line);
     if (!m) continue;
     const name = m[1].toUpperCase();
+    if (name === 'RRULE') repeats = true;
     if (name === 'SUMMARY') current.title = unescapeText(m[3]);
     if (name === 'DTSTART') current.start = parseStart(m[3], m[2]) ?? undefined;
   }
-  return events;
+  return { events, repeated };
 };
 
 export const mergeEvents = (existing: EventMap, incoming: CalendarEvent[]): { events: EventMap; added: number } => {

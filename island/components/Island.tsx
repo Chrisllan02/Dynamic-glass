@@ -8,7 +8,7 @@ import { AgendaView } from './AgendaView';
 import { FocusView } from './FocusView';
 import { MusicView, hueOf } from './MusicView';
 import { CalendarIcon, CloseIcon, EyeOffIcon, MusicIcon, TimerIcon } from './icons';
-import { Bars, formatClock } from './parts';
+import { Bars, Private, formatClock } from './parts';
 
 type View = 'idle' | 'menu' | 'hiding' | ActivityId;
 
@@ -26,6 +26,7 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<number>();
   const keyboardRef = useRef(false);
+  const hoverOpenedRef = useRef(0);
   const lastStatusRef = useRef<TimerStatus | null>(null);
 
   const { activities, position } = settings;
@@ -122,6 +123,7 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
     if (event.pointerType === 'touch' || view !== 'idle') return;
     hoverRef.current = window.setTimeout(() => {
       keyboardRef.current = false;
+      hoverOpenedRef.current = Date.now();
       setView('menu');
     }, 180);
   };
@@ -130,7 +132,8 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
     clearHover();
     if (event.pointerType === 'touch' || view === 'idle' || view === 'hiding') return;
     hoverRef.current = window.setTimeout(() => {
-      if (focusInside()?.matches(':focus-visible')) return;
+      const active = focusInside();
+      if (active && (active.tagName === 'IFRAME' || active.matches(':focus-visible'))) return;
       close(false);
     }, 500);
   };
@@ -146,7 +149,13 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
 
   const open = (next: View) => () => {
     keyboardRef.current = true;
+    hoverOpenedRef.current = 0;
     go(next);
+  };
+
+  const pick = (next: View) => (event: React.MouseEvent) => {
+    if (event.detail > 0 && Date.now() - hoverOpenedRef.current < 350) return;
+    open(next)();
   };
 
   const back = () => {
@@ -162,6 +171,10 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
     <div
       ref={rootRef}
       className="dg-root pointer-events-none fixed top-[8px] z-[2147483647]"
+      data-idle={view === 'idle' ? true : undefined}
+      onClick={event => {
+        if (view === 'idle' && event.target === event.currentTarget) open('menu')();
+      }}
       style={{ ...place, maxWidth: 'calc(100vw - 16px)' }}
       onKeyDown={onKeyDown}
       onKeyUp={event => event.stopPropagation()}
@@ -189,23 +202,23 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
                   aria-expanded={false}
                   aria-label={summary ? `Abrir ilha: ${summary}` : 'Abrir ilha'}
                   onClick={open('menu')}
-                  className={`flex h-full min-w-[112px] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full ${live ? 'px-4' : ''} !outline-offset-[-3px]`}
+                  className={`dg-touch flex h-full min-w-[112px] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full ${live ? 'px-4' : ''} !outline-offset-[-3px]`}
                 >
                   {!live && <span className="h-1.5 w-1.5 rounded-full bg-white/40" />}
                   {liveMedia && (
                     <>
                       <Bars />
-                      <span className="min-w-0 truncate text-[12px] font-semibold text-white/80">{liveMedia.title}</span>
+                      <Private text={liveMedia.title} className="min-w-0 truncate text-[12px] font-semibold text-white/80" />
                     </>
                   )}
-                  {showTimer && <span className={`shrink-0 text-[12px] font-bold tabular-nums ${status === 'running' ? 'text-cyan-300' : 'text-white/70'}`}>{formatClock(Math.ceil(left / 1000))}</span>}
-                  {finished && <span className="truncate text-[12px] font-semibold text-cyan-300">Tempo! Pausa merecida</span>}
+                  {showTimer && <Private text={formatClock(Math.ceil(left / 1000))} className={`shrink-0 text-[12px] font-bold tabular-nums ${status === 'running' ? 'text-cyan-300' : 'text-white/70'}`} />}
+                  {finished && <Private text="Tempo! Pausa merecida" className="truncate text-[12px] font-semibold text-cyan-300" />}
                   {!liveMedia && !showTimer && !finished && soon && (
-                    <span className="truncate text-[12px] font-semibold text-white/80">{soon.item.title} {soon.startsInMs < 60000 ? 'agora' : `em ${Math.ceil(soon.startsInMs / 60000)} min`}</span>
+                    <Private text={`${soon.item.title} ${soon.startsInMs < 60000 ? 'agora' : `em ${Math.ceil(soon.startsInMs / 60000)} min`}`} className="truncate text-[12px] font-semibold text-white/80" />
                   )}
                 </button>
                 {finished && (
-                  <button type="button" aria-label="Dispensar aviso do tempo" onClick={() => void send({ type: 'timer/reset' })} className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+                  <button type="button" aria-label="Dispensar aviso do tempo" onClick={() => void send({ type: 'timer/reset' })} className="dg-touch mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
                     <CloseIcon size={14} />
                   </button>
                 )}
@@ -214,14 +227,14 @@ export const Island: React.FC<{ host: string }> = ({ host }) => {
             {view === 'menu' && (
               <div className="flex items-center gap-3 px-5 py-3">
                 {ACTIVITIES.filter(activity => activities[activity.id]).map(({ id, label, Icon }, index) => (
-                  <button key={id} type="button" data-autofocus={index === 0 ? true : undefined} onClick={open(id)} className="group flex w-14 flex-col items-center gap-1.5 rounded-2xl">
+                  <button key={id} type="button" data-autofocus={index === 0 ? true : undefined} onClick={pick(id)} className="group flex w-14 flex-col items-center gap-1.5 rounded-2xl">
                     <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/10 transition-transform group-hover:scale-110 group-hover:bg-white/20">
                       <Icon size={20} />
                     </span>
                     <span className="text-[11px] font-semibold text-white/80">{label}</span>
                   </button>
                 ))}
-                <button type="button" aria-label="Ocultar neste site" title="Ocultar neste site" onClick={open('hiding')} className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+                <button type="button" aria-label="Ocultar neste site" title="Ocultar neste site" onClick={pick('hiding')} className="dg-touch flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
                   <EyeOffIcon size={16} />
                 </button>
               </div>

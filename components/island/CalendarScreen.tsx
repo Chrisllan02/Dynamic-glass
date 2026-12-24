@@ -3,6 +3,8 @@ import { CalendarEvent } from '../../types';
 import { storage, STORAGE_KEYS } from '../../services/storageService';
 import { uiSounds } from '../../services/soundService';
 
+declare var chrome: any;
+
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const WEEK_DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
@@ -19,29 +21,37 @@ export const CalendarScreen: React.FC = () => {
   useEffect(() => {
     let alive = true;
     storage.get<Record<string, CalendarEvent[]>>(STORAGE_KEYS.CALENDAR_EVENTS).then(all => { if (alive) setEvents(all || {}); });
-    return () => { alive = false; };
+    const onChange = (changes: any) => {
+      if (changes[STORAGE_KEYS.CALENDAR_EVENTS]) setEvents(changes[STORAGE_KEYS.CALENDAR_EVENTS].newValue || {});
+    };
+    const listens = typeof chrome !== 'undefined' && !!chrome.storage;
+    if (listens) chrome.storage.onChanged.addListener(onChange);
+    return () => {
+      alive = false;
+      if (listens) chrome.storage.onChanged.removeListener(onChange);
+    };
   }, []);
 
   const key = dateKey(selected);
   const dayEvents = events?.[key] || [];
 
-  const saveDay = async (list: CalendarEvent[]) => {
-    const next = { ...events, [key]: list };
+  const saveDay = async (change: (list: CalendarEvent[]) => CalendarEvent[]) => {
+    const next = await storage.update<Record<string, CalendarEvent[]>>(STORAGE_KEYS.CALENDAR_EVENTS, fresh => ({ ...fresh, [key]: change(fresh?.[key] || []) }));
     setEvents(next);
-    await storage.set(STORAGE_KEYS.CALENDAR_EVENTS, next);
   };
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!events || !text.trim()) return;
-    saveDay([...dayEvents, { id: Date.now().toString(), title: text.trim(), date: key, completed: false }]);
+    const event = { id: Date.now().toString(), title: text.trim(), date: key, completed: false };
+    saveDay(list => [...list, event]);
     setText('');
     uiSounds.success();
   };
 
   const toggle = (id: string) => {
     uiSounds.click();
-    saveDay(dayEvents.map(ev => (ev.id === id ? { ...ev, completed: !ev.completed } : ev)));
+    saveDay(list => list.map(ev => (ev.id === id ? { ...ev, completed: !ev.completed } : ev)));
   };
 
   const year = month.getFullYear();

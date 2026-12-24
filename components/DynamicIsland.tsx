@@ -59,6 +59,8 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
     const swapTimerRef = useRef<ReturnType<typeof setTimeout>>();
     const searchTimerRef = useRef<ReturnType<typeof setTimeout>>();
     const refocusRef = useRef(false);
+    const hoverTimerRef = useRef<ReturnType<typeof setTimeout>>();
+    const hoverOpenedAtRef = useRef(0);
     const stateRef = useRef<IslandState>(state);
     stateRef.current = state;
 
@@ -69,6 +71,8 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
 
     const goTo = (next: IslandState) => {
         clearTimeout(closeTimerRef.current);
+        clearTimeout(hoverTimerRef.current);
+        hoverOpenedAtRef.current = 0;
         stateRef.current = next;
         clearTimeout(swapTimerRef.current);
         refocusRef.current = hasKeyboardFocus();
@@ -118,6 +122,7 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
             clearTimeout(closeTimerRef.current);
             clearTimeout(swapTimerRef.current);
             clearTimeout(searchTimerRef.current);
+            clearTimeout(hoverTimerRef.current);
         };
         function closeForSettings() { goToRef.current('idle'); }
     }, []);
@@ -138,12 +143,18 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
     const handleMouseEnter = () => {
         clearTimeout(closeTimerRef.current);
         if (state === 'idle') {
-            uiSounds.hover();
-            goTo('menu');
+            clearTimeout(hoverTimerRef.current);
+            hoverTimerRef.current = setTimeout(() => {
+                if (stateRef.current !== 'idle') return;
+                uiSounds.hover();
+                goToRef.current('menu');
+                hoverOpenedAtRef.current = Date.now();
+            }, 180);
         }
     };
 
     const handleMouseLeave = () => {
+        clearTimeout(hoverTimerRef.current);
         if (state === 'idle' || PERSISTENT.includes(state)) return;
         clearTimeout(closeTimerRef.current);
         closeTimerRef.current = setTimeout(() => {
@@ -179,6 +190,7 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
                 style={{
                     width: `${dims.w + 40}px`,
                     height: `${dims.h + 40}px`,
+                    maxWidth: 'calc(100vw - 16px)',
                     backgroundColor: focus.isRunning ? '#3b82f6' : BACKLIGHT[state] ?? '#ffffff',
                     opacity: state === 'idle' && !focus.isRunning ? 0.15 : 0.4,
                     filter: 'blur(40px)'
@@ -189,7 +201,7 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
                 ref={pillRef}
                 id="dynamic-island-pill"
                 className={`relative z-20 bg-black text-white ${isDarkMode ? 'shadow-[0_40px_80px_-15px_rgba(0,0,0,0.9)]' : 'shadow-[0_40px_80px_-15px_rgba(0,0,0,0.8)]'} ring-1 ring-white/10 transition-all duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] motion-reduce:transition-none overflow-hidden -translate-x-1/2`}
-                style={{ width: `${dims.w}px`, height: `${dims.h}px`, borderRadius: `${dims.r}px` }}
+                style={{ width: `${dims.w}px`, maxWidth: 'calc(100vw - 16px)', height: `${dims.h}px`, borderRadius: `${dims.r}px` }}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
@@ -205,9 +217,9 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
                     )}
 
                     {state === 'menu' && (
-                        <div className="w-full h-full flex items-center justify-evenly px-4">
+                        <div className="w-full h-full flex items-center [justify-content:safe_space-evenly] gap-1 px-4 overflow-x-auto">
                             {apps.map(app => (
-                                <button key={app.id} onClick={() => { uiSounds.click(); goTo(app.id); }} className={`flex flex-col items-center gap-1 group rounded-2xl ${RING}`}>
+                                <button key={app.id} onClick={(e) => { if (e.detail > 0 && Date.now() - hoverOpenedAtRef.current < 350) return; uiSounds.click(); goTo(app.id); }} className={`shrink-0 flex flex-col items-center gap-1 group rounded-2xl ${RING}`}>
                                     <span className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center border border-white/10 group-hover:bg-white/20 transition-all motion-reduce:transition-none">
                                         <span className="material-symbols-outlined !text-[24px]" aria-hidden="true">{app.icon}</span>
                                     </span>
@@ -225,7 +237,7 @@ export const DynamicIsland: React.FC<DynamicIslandProps> = ({ isDarkMode = true,
                             <button onClick={() => { uiSounds.click(); goTo('idle'); }} aria-label="Fechar" className={`${cornerButton} right-3`}>
                                 <span className="material-symbols-outlined !text-[16px]" aria-hidden="true">close</span>
                             </button>
-                            {renderScreen()}
+                            <div className="w-full h-full overflow-auto">{renderScreen()}</div>
                         </>
                     )}
                 </div>

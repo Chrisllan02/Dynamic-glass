@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseMessage } from './validate';
 
-const media = { title: 't', artist: 'a', artwork: 'https://x/y.png', isPlaying: true, currentTime: 1, duration: null, canSkip: false };
+const media = { title: 't', artist: 'a', artwork: 'https://x/y.png', isPlaying: true, currentTime: 1, duration: null, canSkip: false, canControl: true };
 
 describe('parseMessage', () => {
   it('rejects hostile input', () => {
@@ -18,6 +18,16 @@ describe('parseMessage', () => {
       { type: 'settings/patch', patch: { hiddenSites: Array(501).fill('a.com') } },
     ];
     for (const raw of hostile) expect(parseMessage(raw)).toBeNull();
+  });
+
+  it('accepts hosts with underscore and brackets', () => {
+    for (const host of ['meu_app.empresa.com', '[::1]']) {
+      expect(parseMessage({ type: 'site/hide', host })).toEqual({ type: 'site/hide', host });
+    }
+  });
+
+  it('refuses a media report without canControl', () => {
+    expect(parseMessage({ type: 'media/report', media: { ...media, canControl: undefined } })).toBeNull();
   });
 
   it('drops remote artwork and cuts long titles', () => {

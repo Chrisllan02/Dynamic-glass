@@ -32,7 +32,7 @@ export const isTime = (value: unknown): value is string =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 export const isHost = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= MAX_HOST && /^[a-z0-9.\-:]+$/.test(value);
+  typeof value === 'string' && value.length > 0 && value.length <= MAX_HOST && /^[a-z0-9._\-:[\]]+$/.test(value);
 
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value);
 
@@ -70,6 +70,8 @@ function parseMedia(raw: unknown): MediaReport | null {
   const currentTime = own(raw, 'currentTime');
   const duration = own(raw, 'duration');
   const canSkip = own(raw, 'canSkip');
+  const canControl = own(raw, 'canControl');
+  if (!isBool(canControl)) return null;
   if (typeof title !== 'string' || typeof artist !== 'string' || !isBool(isPlaying) || !isBool(canSkip)) return null;
   if (!isNumber(currentTime) || currentTime < 0 || currentTime > MAX_SECONDS) return null;
   if (duration !== null && (!isNumber(duration) || duration < 0)) return null;
@@ -85,6 +87,7 @@ function parseMedia(raw: unknown): MediaReport | null {
     currentTime,
     duration,
     canSkip,
+    canControl,
   };
 }
 

@@ -1,4 +1,5 @@
 export function chime(): void {
+  if (!document.hasFocus()) return;
   try {
     const context = new AudioContext();
     void context.resume().catch(() => undefined);

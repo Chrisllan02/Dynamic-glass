@@ -9,8 +9,12 @@ export const formatClock = (totalSeconds: number): string => {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 };
 
+export const Private: React.FC<{ text: string; className?: string; as?: 'span' | 'p' }> = ({ text, className = '', as: Tag = 'span' }) => (
+  <Tag className={`dg-private ${className}`} data-text={text} />
+);
+
 export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }> = ({ label, className = '', children, ...props }) => (
-  <button type="button" aria-label={label} title={label} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white ${className}`} {...props}>
+  <button type="button" aria-label={label} title={label} className={`dg-touch flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white ${className}`} {...props}>
     {children}
   </button>
 );

@@ -32,7 +32,7 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
             
             if (trimmedIcon.startsWith('M') || trimmedIcon.startsWith('m')) {
                 return (
-                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <svg aria-hidden="true" className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                         <path d={trimmedIcon} />
                     </svg>
                 );
@@ -43,7 +43,7 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
                 );
             }
             return (
-                <span className="material-symbols-outlined !text-[22px]">{trimmedIcon}</span>
+                <span aria-hidden="true" className="material-symbols-outlined !text-[22px]">{trimmedIcon}</span>
             );
         }
     }
@@ -60,7 +60,7 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
         <div className="relative group/dock">
             <GlassCard 
                 isDarkMode={isDarkMode}
-                className="!rounded-full mx-auto shadow-[0_20px_50px_-15px_rgba(0,0,0,0.5)] backdrop-blur-[40px] border-white/20"
+                className="!rounded-full !overflow-visible mx-auto shadow-[0_20px_50px_-15px_rgba(0,0,0,0.5)] backdrop-blur-[40px] border-white/20"
             >
                 <div className="flex flex-row items-center justify-center gap-4 px-5 py-3">
                     {safeLinks.map((link) => (
@@ -84,8 +84,8 @@ export const QuickLinks: React.FC<QuickLinksProps> = ({ isDarkMode = true, links
                                 {renderIcon(link)}
                             </div>
                             
-                            <div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-4 group-hover:translate-y-0 pointer-events-none z-50">
-                                <span className={`text-[9px] font-black uppercase tracking-[0.2em] whitespace-nowrap px-3 py-1.5 rounded-xl backdrop-blur-md shadow-2xl ${isDarkMode ? 'bg-black/90 text-white border border-white/20' : 'bg-white/95 text-slate-900 border border-black/10'}`}>
+                            <div className="absolute -top-10 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-all duration-300 transform translate-y-4 group-hover:translate-y-0 group-focus-visible:translate-y-0 pointer-events-none z-50">
+                                <span className={`text-[11px] font-bold whitespace-nowrap px-3 py-1.5 rounded-xl backdrop-blur-md shadow-2xl ${isDarkMode ? 'bg-black/90 text-white border border-white/20' : 'bg-white/95 text-slate-900 border border-black/10'}`}>
                                     {link.name}
                                 </span>
                             </div>

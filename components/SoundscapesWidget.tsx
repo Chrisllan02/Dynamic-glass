@@ -199,15 +199,15 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
   const renderControls = () => (
       <div className="flex flex-col gap-6 w-full">
           <div className="grid grid-cols-3 gap-3">
-              <button onClick={(e) => { e.stopPropagation(); playSound('brown'); }} className={`py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'brown' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('brown'); }} aria-pressed={activeSound === 'brown'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'brown' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">graphic_eq</span>
                   <span>Foco</span>
               </button>
-              <button onClick={(e) => { e.stopPropagation(); playSound('pink'); }} className={`py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'pink' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('pink'); }} aria-pressed={activeSound === 'pink'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'pink' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">water_drop</span>
                   <span>Chuva</span>
               </button>
-              <button onClick={(e) => { e.stopPropagation(); playSound('waves'); }} className={`py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'waves' ? activeBtn : inactiveBtn}`}>
+              <button onClick={(e) => { e.stopPropagation(); playSound('waves'); }} aria-pressed={activeSound === 'waves'} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 py-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex flex-col items-center gap-1.5 ${activeSound === 'waves' ? activeBtn : inactiveBtn}`}>
                   <span className="material-symbols-outlined !text-[20px]">waves</span>
                   <span>Ondas</span>
               </button>
@@ -218,7 +218,7 @@ export const SoundscapesWidget: React.FC<SoundscapesWidgetProps> = ({ isDarkMode
                 <span className={`material-symbols-outlined volume-icon ${textSecondary}`}>volume_up</span>
                 <input 
                     type="range" 
-                    className="level" 
+                    className="level focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400" 
                     aria-label="Volume"
                     min="0" 
                     max="1" 

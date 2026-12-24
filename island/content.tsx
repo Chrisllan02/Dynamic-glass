@@ -2,7 +2,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Island } from './components/Island';
 import styles from './island.css?inline';
 import type { TabMessage } from './lib/contract';
-import { perform, startMediaReporter } from './lib/media';
+import { perform, startMediaReporter, type MediaReporter } from './lib/media';
 import { send, subscribeIsland } from './lib/store';
 
 const TAG = 'dynamic-glass-island';
@@ -29,7 +29,8 @@ function run(): void {
   let host: HTMLElement | null = null;
   let root: Root | null = null;
   let guard: MutationObserver | null = null;
-  let stopReporter: (() => void) | null = null;
+  let reporter: MediaReporter | null = null;
+  let audible = false;
   let unsubscribe: (() => void) | null = null;
   let reattached = 0;
   let dead = false;
@@ -53,6 +54,11 @@ function run(): void {
     root = null;
     host?.remove();
     host = null;
+    const gate = globalThis.__dynamicGlassGate;
+    if (gate) {
+      gate.host = null;
+      gate.shadow = null;
+    }
   };
 
   const mount = () => {
@@ -61,6 +67,11 @@ function run(): void {
     const element = document.createElement(TAG);
     element.style.cssText = HOST_STYLE;
     const shadow = element.attachShadow({ mode: 'closed' });
+    const gate = globalThis.__dynamicGlassGate;
+    if (gate) {
+      gate.host = element;
+      gate.shadow = shadow;
+    }
     try {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(styles);
@@ -97,8 +108,8 @@ function run(): void {
   };
 
   const stopMedia = () => {
-    stopReporter?.();
-    stopReporter = null;
+    reporter?.stop();
+    reporter = null;
   };
 
   const onMessage = (
@@ -111,6 +122,10 @@ function run(): void {
     else if (message?.type === 'media/perform') {
       perform(message.action, message.value);
       sendResponse({ ok: true });
+    } else if (message?.type === 'media/resync') reporter?.resync();
+    else if (message?.type === 'media/audible') {
+      audible = message.audible;
+      reporter?.audible(audible);
     }
     return false;
   };
@@ -140,15 +155,18 @@ function run(): void {
   unsubscribe = subscribeIsland(({ ready, settings }) => {
     if (dead || !ready) return;
     if (!alive()) return teardown();
-    if (settings.enabled && !settings.hiddenSites.includes(location.hostname)) mount();
+    const shown = settings.enabled && !settings.hiddenSites.includes(location.hostname);
+    if (shown) mount();
     else unmount();
-    if (settings.enabled && settings.activities.music) {
-      stopReporter ??= startMediaReporter((message) =>
+    if (!shown || !settings.activities.music) stopMedia();
+    else if (!reporter) {
+      reporter = startMediaReporter((message) =>
         void send(message).then(({ ok }) => {
           if (!ok && !alive()) teardown();
         }),
       );
-    } else stopMedia();
+      if (audible) reporter.audible(true);
+    }
   });
 }
 

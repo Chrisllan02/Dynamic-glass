@@ -2,20 +2,20 @@
 
 Atualizada em 24 de dezembro de 2026.
 
-Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e **Dynamic Glass Nova Aba**. Nenhuma delas tem servidor próprio, anúncios ou medição de uso. Não vendemos nem compartilhamos os seus dados.
+Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e **Dynamic Glass Nova Aba**. Nenhuma delas tem servidor próprio, anúncios ou medição de uso, e os seus dados não são vendidos. A Ilha não envia nada para fora do navegador. A Nova Aba envia só o que está na tabela dela, e só quando você usa o recurso.
 
 ## Dynamic Glass Ilha
 
 **O que faz.** Mostra uma ilha flutuante nas páginas para deixar à mão o timer de foco, a mídia tocando em outra aba e a agenda do dia.
 
-**O que lê nas páginas.** Somente se há um áudio ou vídeo tocando e, nesse caso, o título, o artista, a capa e o tempo. Usa também o endereço do site (o domínio) para saber se você ocultou a ilha ali. Não lê o texto das páginas, não lê o que você digita nelas e não registra o seu histórico.
+**O que lê nas páginas.** Somente se há um áudio ou vídeo tocando e, nesse caso, o título, o artista, a capa e o tempo. Se o site não informar esses dados, usa o título da página e o endereço do site (o domínio). Usa também o endereço do site para saber se você ocultou a ilha ali. Nos sites ocultados, não lê a mídia. Não lê o texto das páginas, não lê o que você digita nelas e não monta um histórico do que você visita. Não funciona em janelas anônimas.
 
 **O que guarda.**
 
 | Dado | Onde | Por quanto tempo |
 |---|---|---|
 | Preferências, sites ocultados, timer e agenda | Neste navegador | Até você apagar ou desinstalar |
-| Mídia tocando | Memória do navegador | Até a aba fechar ou o Chrome ser encerrado |
+| Mídia tocando (ou o título da página e o endereço do site) | Memória do navegador | Até a aba fechar ou o Chrome ser encerrado |
 
 **O que envia para fora.** Nada.
 
@@ -32,16 +32,16 @@ Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e
 | Quando | Para onde | O que vai |
 |---|---|---|
 | Você procura uma cidade ou permite a localização | Open-Meteo | O nome da cidade ou as coordenadas arredondadas para cerca de 1 km |
-| Você usa um recurso de IA com a sua chave | Google Gemini | O texto que você enviou e a sua chave |
+| Você clica em um recurso de IA, com a sua chave | Google Gemini | A sua pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas, além da sua chave |
 | Você faz uma busca | O buscador escolhido no Chrome | O que você digitou |
-| Você busca por voz | Reconhecimento de fala do Chrome | O áudio, que pode ser processado pelo Google |
+| Você clica no microfone da busca, do tradutor ou do planejador | Reconhecimento de fala do Chrome | O áudio, que pode ser processado pelo Google |
 
-**Permissões opcionais.** Os sites mais visitados e os favoritos só são lidos depois que você clica e autoriza. A câmera do espelho só liga com o seu clique, sem microfone, e a imagem não é gravada nem enviada.
+**Permissões opcionais.** Os sites mais visitados e os favoritos só são lidos depois que você clica e autoriza. A câmera do espelho só liga com o seu clique, sem áudio, e a imagem não é gravada nem enviada.
 
 ## Como apagar os seus dados
 
 - Ilha: clique no ícone da extensão e use "Apagar meus dados".
-- Nova Aba: abra os ajustes e use "Apagar todos os meus dados". Lá também dá para exportar uma cópia.
+- Nova Aba: abra os ajustes e use "Apagar todos os meus dados". Lá também dá para exportar uma cópia, sem a chave do Gemini.
 - Desinstalar a extensão remove o que está guardado neste aparelho.
 
 ## Seus direitos

@@ -3,7 +3,7 @@ import type { MediaState } from '../lib/contract';
 import { send } from '../lib/store';
 import { useNow } from '../hooks/useNow';
 import { ExternalIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon } from './icons';
-import { IconButton, ViewHeader, formatClock } from './parts';
+import { IconButton, Private, ViewHeader, formatClock } from './parts';
 
 export const hueOf = (text: string): number => {
   let hash = 0;
@@ -75,6 +75,7 @@ export const MusicView: React.FC<{ media: MediaState | null; onBack: () => void 
   const duration = media.duration && Number.isFinite(media.duration) && media.duration > 0 ? media.duration : null;
   const elapsed = media.currentTime + (media.isPlaying ? Math.max(0, now - media.updatedAt) / 1000 : 0);
   const position = duration ? Math.min(elapsed, duration) : elapsed;
+  const locked = media.canControl === false;
   return (
     <div className="w-[400px] max-w-full p-4">
       <ViewHeader title="Música" onBack={onBack}>
@@ -86,13 +87,17 @@ export const MusicView: React.FC<{ media: MediaState | null; onBack: () => void 
       <div className="flex items-center gap-4">
         <Disc media={media} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[16px] font-bold" title={media.title}>{media.title}</p>
-          <p className="truncate text-[12px] text-cyan-300">{media.artist}</p>
-          {duration && <Seek position={position} duration={duration} />}
-          <div className="flex justify-between text-[11px] tabular-nums text-white/70">
-            <span>{formatClock(position)}</span>
-            {duration && <span>{formatClock(duration)}</span>}
+          <div title={media.title}>
+            <Private as="p" text={media.title} className="truncate text-[16px] font-bold" />
           </div>
+          <Private as="p" text={media.artist} className="truncate text-[12px] text-cyan-300" />
+          {!locked && duration && <Seek position={position} duration={duration} />}
+          {!locked && (
+            <div className="flex justify-between text-[11px] tabular-nums text-white/70">
+              <Private text={formatClock(position)} />
+              {duration && <Private text={formatClock(duration)} />}
+            </div>
+          )}
         </div>
       </div>
       <div className="mt-2 flex items-center justify-center gap-3">
@@ -101,15 +106,18 @@ export const MusicView: React.FC<{ media: MediaState | null; onBack: () => void 
             <PrevIcon size={16} />
           </IconButton>
         )}
-        <IconButton label={media.isPlaying ? 'Pausar' : 'Tocar'} onClick={() => void send({ type: 'media/command', action: 'toggle' })} className="!h-11 !w-11 !bg-white !text-black">
-          {media.isPlaying ? <PauseIcon /> : <PlayIcon />}
-        </IconButton>
+        {!locked && (
+          <IconButton label={media.isPlaying ? 'Pausar' : 'Tocar'} onClick={() => void send({ type: 'media/command', action: 'toggle' })} className="!h-11 !w-11 !bg-white !text-black">
+            {media.isPlaying ? <PauseIcon /> : <PlayIcon />}
+          </IconButton>
+        )}
         {media.canSkip && (
           <IconButton label="Próxima faixa" onClick={() => void send({ type: 'media/command', action: 'next' })}>
             <NextIcon size={16} />
           </IconButton>
         )}
       </div>
+      {locked && <p className="mt-2 px-2 text-center text-[12px] text-white/70">Este site não deixa controlar daqui. Use o botão Ir para a aba.</p>}
     </div>
   );
 };

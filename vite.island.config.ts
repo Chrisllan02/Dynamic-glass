@@ -8,6 +8,7 @@ import { islandPostcss } from './vite.island-content.config';
 const dir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(dir, 'island');
 const background = resolve(root, 'background.ts');
+const guard = resolve(root, 'guard.ts');
 const pages = ['popup.html', 'welcome.html', 'privacy.html']
   .map((page) => resolve(root, page))
   .filter((page) => existsSync(page));
@@ -24,9 +25,12 @@ export default defineConfig({
     sourcemap: false,
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: [...pages, background],
+      input: [...pages, background, guard],
       output: {
-        entryFileNames: (chunk) => (chunk.facadeModuleId === background ? 'background.js' : 'assets/[name]-[hash].js'),
+        entryFileNames: (chunk) => {
+          if (chunk.facadeModuleId === background) return 'background.js';
+          return chunk.facadeModuleId === guard ? 'guard.js' : 'assets/[name]-[hash].js';
+        },
       },
     },
   },

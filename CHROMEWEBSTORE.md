@@ -21,6 +21,13 @@ Cada uma funciona sozinha e tem o seu próprio cadastro na loja. Uma não depend
 4. Capturas de tela em 1280x800 (pelo menos uma por extensão) e o bloco promocional de 440x280.
 5. Conferir o nome escolhido. Não use "Dynamic Island" no nome nem na descrição: é marca registrada da Apple.
 
+## O que o revisor ainda pode questionar
+
+| Ponto | Por que pode acontecer | Resposta pronta |
+|---|---|---|
+| Ilha em todas as páginas | A loja diz que barras com muitas funções, desenhadas em todas as páginas, não são recomendadas | A ilha tem uma finalidade só (o que a pessoa tem em andamento), começa recolhida, some em tela cheia e pode ser ocultada por site com um clique |
+| Espelho e perguntas à IA na nova aba | A loja quer que a extensão de nova aba faça só isso | Tudo funciona dentro da própria nova aba. Se a loja recusar por esse motivo, retire primeiro o espelho |
+
 ---
 
 # 1. Dynamic Glass Ilha
@@ -42,7 +49,7 @@ Uma ilha discreta no topo da página mantém à mão o que está em andamento, s
 
 O que ela mostra
 • Foco: um timer que continua de uma aba para outra, com pausa, ajuste de 5 em 5 minutos e tempos prontos de 15, 25 e 50 minutos
-• Música: o que está tocando em outra aba, com tocar, pausar, avançar e ir direto para a aba do som
+• Música: o que está tocando em outra aba, com um clique para ir até ela e, nos sites que permitem, tocar, pausar e avançar
 • Agenda: os compromissos do dia e um aviso quando o próximo está chegando
 
 Como usar
@@ -57,7 +64,7 @@ Você no controle
 • Apague todos os seus dados quando quiser
 
 Privacidade
-Tudo fica no seu navegador. A extensão não tem servidor, não mostra anúncios e não mede o seu uso.
+Tudo fica no seu navegador. A extensão não tem servidor, não mostra anúncios e não mede o seu uso. Nos sites em que você oculta a ilha, ela também deixa de ler o que está tocando. Não funciona em janelas anônimas.
 
 **Finalidade única (single purpose):**
 Manter visível e à mão, em qualquer página, o que a pessoa tem em andamento: o timer de foco, a mídia tocando em outra aba e a agenda do dia.
@@ -68,17 +75,20 @@ Manter visível e à mão, em qualquer página, o que a pessoa tem em andamento:
 |---|---|
 | `storage` | Guarda no navegador as preferências, os sites em que a ilha foi ocultada, o timer e os itens da agenda, e mantém todas as abas mostrando a mesma informação. |
 | `alarms` | Encerra o timer de foco na hora certa e atualiza os minutos restantes no ícone, mesmo com a página em segundo plano. |
-| Acesso aos sites (`http://*/*` e `https://*/*`) | A ilha precisa aparecer na página em que a pessoa estiver, seja qual for o site. Na página, a extensão só desenha a ilha e verifica se há áudio ou vídeo tocando (título, artista, capa e tempo) para oferecer o controle nas outras abas. Não lê o texto da página, formulários nem o que é digitado, e nada é enviado para fora do navegador. A pessoa pode ocultar a ilha por site ou desligá-la de vez. |
+| Acesso aos sites (`http://*/*` e `https://*/*`) | A ilha precisa aparecer na página em que a pessoa estiver, seja qual for o site. Na página, a extensão só desenha a ilha e verifica se há áudio ou vídeo tocando (título, artista, capa e tempo; se o site não informar, o título da página e o endereço do site) para oferecer o controle nas outras abas. Não lê o texto da página, formulários nem o que é digitado, e nada é enviado para fora do navegador. A pessoa pode ocultar a ilha por site, e ali a leitura da mídia também para, ou desligá-la de vez. |
 
 **Código remoto:** Não. Todo o código está no pacote.
 
 ## Uso de dados (formulário de privacidade)
 
-Marque **Conteúdo do site** (Website content). Motivo: a extensão lê o título, o artista e a capa da mídia que está tocando. O Google exige declarar também o que é tratado só no aparelho.
+O Google exige declarar também o que é tratado só no aparelho. Marque duas categorias:
+
+- **Conteúdo do site** (Website content): a extensão lê o título, o artista e a capa da mídia que está tocando.
+- **Histórico da Web** (Web history): quando o site não informa a mídia, ela usa o título da página e o endereço do site, e guarda a lista de sites em que a ilha foi ocultada.
 
 | Dado | Onde fica | Sai do aparelho? | Até quando |
 |---|---|---|---|
-| Mídia tocando (título, artista, capa, tempo) | Memória da sessão | Não | Até a aba fechar ou o Chrome ser encerrado |
+| Mídia tocando (título, artista, capa, tempo ou, na falta deles, título da página e endereço do site) | Memória da sessão | Não | Até a aba fechar ou o Chrome ser encerrado |
 | Timer, agenda e preferências | Armazenamento local da extensão | Não | Até a pessoa apagar ou desinstalar |
 | Sites em que a ilha foi ocultada | Armazenamento local da extensão | Não | Até a pessoa reativar, apagar ou desinstalar |
 
@@ -114,24 +124,23 @@ Nova aba com visual de vidro: relógio, clima, agenda e atalhos.
 Troca a página de nova aba do Chrome por um painel com visual de vidro e fundos animados.
 
 O que você encontra ao abrir uma aba
-• Relógio, saudação e campo de busca que usa o buscador que você já escolheu no Chrome
+• Relógio, saudação e campo de busca, por texto ou voz, que usa o buscador que você já escolheu no Chrome
 • Atalhos para os seus sites, na ordem que você quiser
-• Agenda, tarefas, lembretes e notas
 • Clima da cidade que você escolher
-• Timer de foco e sons para concentração
-• Barra de ferramentas com calculadora, tradutor e espelho
+• Barra de ferramentas com timer de foco, agenda, calculadora, tradutor e espelho
+• Widgets que você liga nos ajustes: planejador com agenda, tarefas e notas, lembretes, sons para concentração e frase do dia
 • Temas com fundos animados
 
 Recursos de IA, se você quiser
-Com a sua própria chave gratuita do Google Gemini, você pode fazer perguntas e traduzir textos. Sem a chave, esses recursos ficam desligados.
+Com a sua própria chave do Google Gemini, você pode fazer perguntas, traduzir textos e pedir um resumo do seu dia no planejador. Nada é enviado sem o seu clique, e sem a chave esses recursos ficam desligados.
 
 Privacidade
-Seus dados ficam no navegador. O clima só consulta a internet depois que você escolhe uma cidade ou permite a localização. Sem anúncios e sem medir o seu uso. Você pode exportar ou apagar tudo nos ajustes.
+Seus dados ficam no navegador. O clima só consulta a internet depois que você escolhe uma cidade ou permite a localização. Sem anúncios e sem medir o seu uso. Nos ajustes você pode exportar os seus dados (menos a chave do Gemini) ou apagar tudo.
 
 Os atalhos para sites do Google são apenas links. Esta extensão não é do Google nem afiliada a ele.
 
 **Finalidade única (single purpose):**
-Substituir a página de nova aba por um painel pessoal com relógio, busca, atalhos, agenda e clima.
+Substituir a página de nova aba por um painel pessoal. Tudo o que ela oferece (relógio, busca, atalhos, clima, agenda, tarefas, timer, calculadora, tradutor, espelho e perguntas à IA) funciona só dentro dessa página.
 
 ## Justificativa das permissões
 
@@ -139,7 +148,7 @@ Substituir a página de nova aba por um painel pessoal com relógio, busca, atal
 |---|---|
 | `storage` | Guarda no navegador o tema, o layout, os atalhos, as tarefas, as notas, a agenda e as demais preferências da nova aba. |
 | `search` | Envia o que a pessoa digitou no campo de busca da nova aba ao buscador padrão que ela escolheu no Chrome. |
-| `topSites` (opcional) | Pedida só quando a pessoa clica em "Importar sites mais visitados", para criar atalhos. É devolvida logo depois da importação. |
+| `topSites` (opcional) | Pedida só quando a pessoa clica em "Importar sites mais visitados", para somar esses sites aos atalhos dela. É devolvida logo depois da importação. |
 | `bookmarks` (opcional) | Pedida só quando a pessoa clica em "Incluir meus favoritos na busca", para sugerir favoritos enquanto ela digita. |
 
 **Código remoto:** Não. Todo o código, as fontes e os fundos animados estão no pacote.
@@ -154,13 +163,16 @@ Substituir a página de nova aba por um painel pessoal com relógio, busca, atal
 | Histórico da Web | Sim | Sites mais visitados, lidos só quando a pessoa pede a importação. Ficam no aparelho. |
 | Conteúdo do site | Não | A extensão não lê páginas. |
 
+A câmera do espelho e o microfone só ligam com um clique. A imagem não sai da página nem é gravada.
+
 Serviços externos chamados, sempre por ação da pessoa:
 
 | Serviço | Quando | O que recebe |
 |---|---|---|
 | `geocoding-api.open-meteo.com` | Ao procurar uma cidade | O nome digitado |
 | `api.open-meteo.com` | Com uma cidade escolhida ou a localização permitida | Coordenadas |
-| `generativelanguage.googleapis.com` | Ao usar um recurso de IA com a própria chave | O texto enviado e a chave, no cabeçalho |
+| `generativelanguage.googleapis.com` | Ao clicar em um recurso de IA, com a própria chave | A pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. A chave vai no cabeçalho |
+| Reconhecimento de fala do Chrome | Ao clicar no microfone da busca, do tradutor ou do planejador | O áudio, que pode ser processado pelo Google |
 
 Marque as três certificações: não vender dados, não usar para outra finalidade e não usar para análise de crédito.
 

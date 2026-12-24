@@ -30,12 +30,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
   const [notice, setNotice] = useState('');
   const recognitionRef = useRef<any>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>();
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isListening, setIsListening] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const canAskBookmarks = typeof chrome !== 'undefined' && !!chrome.permissions;
+  const showSuggestions = isFocused && !dismissed && !!query.trim() && (suggestions.length > 0 || (!hasBookmarks && canAskBookmarks));
+  const listOpen = showSuggestions && suggestions.length > 0;
+  const activeIndex = listOpen && selectedIndex < suggestions.length ? selectedIndex : -1;
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +61,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
 
   useEffect(() => {
     const term = query.trim().toLowerCase();
+    setSelectedIndex(-1);
     if (!term) {
       setSuggestions([]);
       return;
@@ -83,10 +88,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
   const enableBookmarks = () => {
     chrome.permissions.request({ permissions: ['bookmarks'] }, (granted: boolean) => setHasBookmarks(!!granted));
   };
-
-  useEffect(() => {
-      setShowSuggestions(isFocused && !!query.trim() && (suggestions.length > 0 || (!hasBookmarks && canAskBookmarks)));
-  }, [isFocused, suggestions, query, hasBookmarks, canAskBookmarks]);
 
   const handleSearch = useCallback((e?: React.FormEvent, overrideQuery?: string, overrideUrl?: string) => {
     if (e) e.preventDefault();
@@ -131,6 +132,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
           recognition.onend = () => setIsListening(false);
           recognition.onresult = (event: any) => {
               setQuery(event.results[0][0].transcript);
+              setDismissed(false);
               setIsFocused(true);
           };
           recognition.start();
@@ -140,13 +142,19 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
   const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
           e.preventDefault();
+          setDismissed(false);
           setSelectedIndex(prev => Math.min(prev + 1, suggestions.length - 1));
       } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           setSelectedIndex(prev => Math.max(prev - 1, -1));
-      } else if (e.key === 'Enter' && selectedIndex >= 0) {
+      } else if (e.key === 'Escape') {
           e.preventDefault();
-          const selected = suggestions[selectedIndex];
+          if (showSuggestions) setDismissed(true);
+          else setQuery('');
+          setSelectedIndex(-1);
+      } else if (e.key === 'Enter' && activeIndex >= 0) {
+          e.preventDefault();
+          const selected = suggestions[activeIndex];
           setQuery(selected.text);
           handleSearch(undefined, selected.text, selected.url);
       }
@@ -161,7 +169,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
   };
 
   return (
-    <div className="relative w-full max-w-[600px] mx-auto z-50" ref={containerRef} onBlur={(e) => {
+    <div className="relative w-full max-w-[600px] mx-auto z-50" ref={containerRef} onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || !showSuggestions) return;
+        setDismissed(true);
+        inputRef.current?.focus();
+    }} onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget as Node)) return;
         clearTimeout(blurTimer.current);
         blurTimer.current = setTimeout(() => setIsFocused(false), 200);
@@ -177,29 +189,36 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
               ? `border-white/30 ${isFocused ? 'bg-black/90 border-white/60 shadow-[0_30px_60px_-15px_rgba(0,0,0,1)]' : 'bg-black/60 hover:border-white/50 shadow-xl'}`
               : `border-slate-200 ${isFocused ? 'bg-white border-blue-400 shadow-[0_20px_40px_-10px_rgba(31,38,135,0.18)]' : 'bg-white/95 hover:border-slate-300 shadow-md'}`
             }
-            backdrop-blur-2xl z-50
+            backdrop-blur-2xl z-50 focus-within:ring-2 focus-within:ring-violet-400
           `}
         >
           <div className="pl-5 pr-3 flex items-center justify-center">
-            <span className={`material-symbols-outlined !text-[22px] transition-all duration-500 ${isFocused ? (isDarkMode ? 'text-white scale-110' : 'text-blue-600 scale-110') : (isDarkMode ? 'text-white/40' : 'text-slate-400')}`}>search</span>
+            <span aria-hidden="true" className={`material-symbols-outlined !text-[22px] transition-all duration-500 ${isFocused ? (isDarkMode ? 'text-white scale-110' : 'text-blue-600 scale-110') : (isDarkMode ? 'text-white/40' : 'text-slate-400')}`}>search</span>
           </div>
 
           <input
+            ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={listOpen}
+            aria-controls="busca-sugestoes"
+            aria-autocomplete="list"
+            aria-activedescendant={activeIndex >= 0 ? `busca-opcao-${activeIndex}` : undefined}
+            autoComplete="off"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setSelectedIndex(-1); }}
+            onChange={(e) => { setQuery(e.target.value); setSelectedIndex(-1); setDismissed(false); }}
             onFocus={() => setIsFocused(true)}
             aria-label="Pesquisar ou digitar um endereço"
             onKeyDown={handleKeyDown}
-            className={`flex-grow bg-transparent border-none outline-none text-[16px] h-full font-medium ${isDarkMode ? 'text-white placeholder-white/40' : 'text-slate-800 placeholder-slate-400'}`}
+            className={`flex-grow bg-transparent border-none outline-none text-[16px] h-full font-medium ${isDarkMode ? 'text-white placeholder-white/60' : 'text-slate-800 placeholder-slate-500'}`}
             placeholder={isListening ? "Ouvindo..." : "Pesquisar com o seu buscador ou digitar um endereço"}
           />
 
           <div className="flex items-center pr-3 gap-1 h-full">
             {query && (
-              <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className={`focus-visible:ring-2 focus-visible:ring-violet-400 rounded-full p-2 hover:opacity-100 transition-opacity ${isDarkMode ? 'text-white/40' : 'text-slate-400'}`}><span className="material-symbols-outlined !text-[20px]">close</span></button>
+              <button type="button" aria-label="Limpar busca" onClick={() => { setQuery(''); inputRef.current?.focus(); }} className={`w-8 h-8 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 rounded-full transition-opacity ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}><span aria-hidden="true" className="material-symbols-outlined !text-[20px]">close</span></button>
             )}
-            <button type="button" aria-label={isListening ? 'Ouvindo' : 'Buscar por voz'} className={`focus-visible:ring-2 focus-visible:ring-violet-400 p-2 transition-all rounded-full ${isListening ? 'bg-red-500 text-white animate-pulse' : (isDarkMode ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100')}`} onClick={toggleVoiceSearch}><span className="material-symbols-outlined !text-[20px]">{isListening ? 'mic_off' : 'mic'}</span></button>
+            <button type="button" aria-label={isListening ? 'Ouvindo' : 'Buscar por voz'} className={`w-8 h-8 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 transition-all rounded-full ${isListening ? 'bg-red-500 text-white animate-pulse' : (isDarkMode ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100')}`} onClick={toggleVoiceSearch}><span aria-hidden="true" className="material-symbols-outlined !text-[20px]">{isListening ? 'mic_off' : 'mic'}</span></button>
             
              {hasKey && (
                <button
@@ -216,22 +235,29 @@ export const SearchBar: React.FC<SearchBarProps> = ({ isDarkMode = true, links =
 
         {notice && <p role="alert" className={`mt-2 px-5 text-xs ${isDarkMode ? 'text-white/80' : 'text-slate-700'}`}>{notice}</p>}
 
+        <p role="status" className="sr-only">{listOpen ? `${suggestions.length} ${suggestions.length === 1 ? 'sugestão' : 'sugestões'}` : ''}</p>
+
         {showSuggestions && (
           <div className={`absolute top-full mt-3 left-0 w-full py-2 rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-3xl ${isDarkMode ? 'bg-black/90 border-white/20' : 'bg-white border-slate-200'}`}>
+            <div role="listbox" id="busca-sugestoes" aria-label="Sugestões">
             {suggestions.map((s, i) => (
-                <button
-                  type="button"
+                <div
+                  role="option"
+                  id={`busca-opcao-${i}`}
+                  aria-selected={i === activeIndex}
+                  onMouseDown={(e) => e.preventDefault()}
                   key={i}
-                  className={`w-full text-left px-5 py-3 flex items-center gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 ${i === selectedIndex ? (isDarkMode ? 'bg-white/10' : 'bg-slate-100') : (isDarkMode ? 'hover:bg-white/5' : 'hover:bg-slate-50')}`}
+                  className={`cursor-pointer w-full text-left px-5 py-3 flex items-center gap-4 ${i === activeIndex ? (isDarkMode ? 'bg-white/20 ring-2 ring-inset ring-violet-400' : 'bg-slate-100 ring-2 ring-inset ring-violet-500') : (isDarkMode ? 'hover:bg-white/5' : 'hover:bg-slate-50')}`}
                   onClick={() => handleSearch(undefined, s.text, s.url)}
                 >
                   <span aria-hidden="true" className={`material-symbols-outlined !text-[18px] ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>{s.type === 'bookmark' ? 'bookmark' : 'link'}</span>
                   <span className="flex flex-col overflow-hidden">
-                      <span className={`text-sm truncate ${isDarkMode ? 'text-white' : 'text-slate-900'} ${i === selectedIndex ? 'font-bold' : 'font-medium'}`}>{s.text}</span>
+                      <span className={`text-sm truncate ${isDarkMode ? 'text-white' : 'text-slate-900'} ${i === activeIndex ? 'font-bold' : 'font-medium'}`}>{s.text}</span>
                       <span className={`text-[11px] truncate ${isDarkMode ? 'text-white/70' : 'text-slate-500'}`}>{s.url}</span>
                   </span>
-                </button>
+                </div>
             ))}
+            </div>
             {!hasBookmarks && canAskBookmarks && (
               <button type="button" onClick={enableBookmarks} className={`mx-4 my-1 px-3 h-8 rounded-full border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${isDarkMode ? 'border-white/30 text-white/90 hover:bg-white/10' : 'border-slate-300 text-slate-700 hover:bg-slate-100'}`}>
                 Incluir meus favoritos na busca

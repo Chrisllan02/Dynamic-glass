@@ -13,7 +13,7 @@ interface TourStep {
 }
 
 const STEPS: TourStep[] = [
-  { targetId: 'dynamic-island-pill', title: 'Central de Comando', content: 'A Ilha Dinâmica expande para revelar o timer, a agenda e outras ferramentas.' },
+  { targetId: 'dynamic-island-pill', title: 'Central de Comando', content: 'A ilha abre o timer, a agenda e outras ferramentas.' },
   { targetId: 'intro-widgets-area', title: 'Widgets', content: 'Clima e planejador ficam à mão. Clique para expandir.' },
   { targetId: 'header-apps-btn', title: 'Atalhos', content: 'Abra Gmail, Drive, Agenda e outros sites sem procurar.' },
   { targetId: 'header-settings-btn', title: 'Ajustes', content: 'Personalize temas e sons aqui.' }
@@ -61,6 +61,14 @@ export const GuidedTour: React.FC<GuidedTourProps> = ({ onComplete }) => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onComplete]);
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      const target = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector<HTMLElement>('#header-settings-btn button');
+      target?.focus();
+    };
+  }, []);
 
   const ready = !!rect;
   useEffect(() => { if (ready) nextRef.current?.focus(); }, [ready, index]);

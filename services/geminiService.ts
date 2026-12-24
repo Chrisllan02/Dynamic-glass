@@ -31,7 +31,7 @@ const LOCAL_PHRASES = [
   "Celebre o que você concluiu."
 ];
 
-const localQuote = (): QuoteData => ({
+export const localQuote = (): QuoteData => ({
   text: LOCAL_PHRASES[Math.floor(Date.now() / 86400000) % LOCAL_PHRASES.length],
   author: ""
 });
@@ -94,16 +94,15 @@ const askJson = async <K extends string>(instruction: string, data: string, limi
   return result;
 };
 
-export const getDailyInspiration = async (): Promise<QuoteData> => {
+export const getDailyInspiration = async (): Promise<QuoteData | null> => {
   try {
-    const result = await askJson(
+    return await askJson(
       'Crie uma frase curta, original e inspiradora em português do Brasil. Responda em JSON com "text" e "author". Use "Gemini" como author.',
       "Frase de hoje",
       { text: 200, author: 60 }
     );
-    return result ?? localQuote();
   } catch {
-    return localQuote();
+    return null;
   }
 };
 

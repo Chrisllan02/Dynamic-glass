@@ -16,6 +16,9 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
   const [sign, setSign] = useState<string | null>(null);
   const [data, setData] = useState<HoroscopeData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [canGenerate, setCanGenerate] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const loadSign = async () => {
@@ -34,21 +37,28 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
     const cached = await storage.get<HoroscopeData>(STORAGE_KEYS.HOROSCOPE_CACHE);
     const cachedDate = await storage.get<string>(STORAGE_KEYS.HOROSCOPE_DATE);
 
-    if (cached && cachedDate === today && cached.sign === userSign) {
-      setData(cached);
-      setLoading(false);
+    setData(cached && cachedDate === today && cached.sign === userSign ? cached : null);
+    setCanGenerate(await hasApiKey());
+    setLoading(false);
+  };
+
+  const handleGenerate = async () => {
+    if (!sign) return;
+    setBusy(true);
+    setError('');
+    const newData = await getHoroscope(sign);
+    if (['Sem chave', 'Indisponível'].includes(newData.mood)) {
+      setError(newData.text);
     } else {
-      const newData = await getHoroscope(userSign);
       setData(newData);
-      if (await hasApiKey() && !['Sem chave', 'Indisponível'].includes(newData.mood)) {
-        storage.set(STORAGE_KEYS.HOROSCOPE_CACHE, newData);
-      storage.set(STORAGE_KEYS.HOROSCOPE_DATE, today);
-      }
-      setLoading(false);
+      storage.set(STORAGE_KEYS.HOROSCOPE_CACHE, newData);
+      storage.set(STORAGE_KEYS.HOROSCOPE_DATE, new Date().toDateString());
     }
+    setBusy(false);
   };
 
   const handleSignSelect = (newSign: string) => {
+    setError('');
     setSign(newSign);
     storage.set(STORAGE_KEYS.USER_SIGN, newSign);
     fetchData(newSign);
@@ -87,16 +97,29 @@ export const HoroscopeCard: React.FC<HoroscopeCardProps> = ({ isDarkMode }) => {
         <div className="w-full px-4 text-center flex flex-col items-center justify-center h-full gap-2">
           <div className="flex items-center gap-2 flex-shrink-0">
             <span className={`text-[11px] font-bold uppercase tracking-widest ${accentColor}`}>{sign}</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-white/10' : 'bg-black/5'} ${textColor} opacity-70`}>
-              {data?.mood}
-            </span>
+            {data && <span className={`text-[11px] px-1.5 py-0.5 rounded-full ${isDarkMode ? 'bg-white/10' : 'bg-black/5'} ${textColor} opacity-70`}>
+              {data.mood}
+            </span>}
           </div>
           
           <div className="w-full overflow-hidden flex items-center justify-center">
-              <p className={`text-xs font-light italic leading-relaxed text-center break-words whitespace-normal line-clamp-4 ${textColor}`}>
-                  "{data?.text}"
+              <p className={`text-xs font-light italic leading-relaxed text-center break-words whitespace-normal ${canGenerate ? 'line-clamp-3' : 'line-clamp-4'} ${textColor}`}>
+                  {data ? `"${data.text}"` : canGenerate ? 'Gere o horóscopo de hoje quando quiser.' : 'Adicione sua chave do Gemini nas configurações para ver o horóscopo.'}
               </p>
           </div>
+
+          {error && <p role="status" className={`text-[11px] flex-shrink-0 ${textColor}`}>{error}</p>}
+          {canGenerate && !data && (
+            <button
+              type="button"
+              onClick={handleGenerate}
+              disabled={busy}
+              aria-label="Gerar com IA o horóscopo de hoje"
+              className={`flex-shrink-0 min-h-[24px] px-2 rounded-md text-[11px] font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:no-underline ${isDarkMode ? 'text-white/80 hover:text-white' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {busy ? 'Gerando...' : 'Gerar com IA'}
+            </button>
+          )}
 
           <button 
             onClick={() => setSign(null)} 

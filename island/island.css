@@ -62,3 +62,35 @@
     transition: none !important;
   }
 }
+
+.dg-private::before {
+  content: attr(data-text);
+}
+
+@media (pointer: coarse) {
+  .dg-touch {
+    position: relative;
+  }
+
+  .dg-touch::after,
+  .dg-root[data-idle]::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  .dg-root[data-idle]::after {
+    z-index: -1;
+    pointer-events: auto;
+  }
+}
+
+@media print {
+  .dg-root {
+    display: none !important;
+  }
+}

@@ -359,19 +359,23 @@ export default function App() {
           return;
         }
         chrome.topSites.get((sites: { title?: string; url: string }[]) => {
-          const links = (sites || [])
-            .filter(site => /^https?:\/\//i.test(site.url))
+          const valid = (sites || []).filter(site => /^https?:\/\//i.test(site.url));
+          const address = (url: string) => url.replace(/\/+$/, '');
+          const known = new Set(quickLinks.map(link => address(link.url)));
+          const links = valid
+            .filter(site => !known.has(address(site.url)) && !!known.add(address(site.url)))
             .slice(0, 8)
             .map((site, i) => ({ id: `ts-${Date.now()}-${i}`, name: site.title || 'Site', url: site.url }));
           chrome.permissions.remove({ permissions: ['topSites'] }, () => {
             if (links.length === 0) {
-              resolve('Nenhum site para importar.');
+              resolve(valid.length === 0 ? 'Nenhum site para importar.' : 'Esses sites já estão nos atalhos.');
               return;
             }
-            setQuickLinks(links);
-            storage.set(STORAGE_KEYS.LINKS, links);
+            const merged = [...quickLinks, ...links];
+            setQuickLinks(merged);
+            storage.set(STORAGE_KEYS.LINKS, merged);
             setShowQuickLinks(true);
-            resolve(`${links.length} sites importados para os atalhos.`);
+            resolve(links.length === 1 ? '1 site adicionado aos atalhos.' : `${links.length} sites adicionados aos atalhos.`);
           });
         });
       });
@@ -445,7 +449,7 @@ export default function App() {
         <div className={zoneClasses} onDragOver={(e) => handleDragOver(e, zoneId)} onDragLeave={(e) => handleDragLeave(e, zoneId)} onDrop={(e) => handleDrop(e, zoneId)}>
             {widgetsToRender.map(widgetId => renderWidget(widgetId))}
             {widgetsToRender.length === 0 && isDragging && (
-                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold uppercase opacity-30 tracking-widest pointer-events-none">
+                <div className="absolute inset-0 flex items-center justify-center text-xs font-bold uppercase opacity-80 tracking-widest pointer-events-none">
                     Soltar aqui
                 </div>
             )}

@@ -123,6 +123,7 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                 absolute top-1/2 -translate-y-1/2 -left-12 z-30
                 p-2 rounded-full backdrop-blur-md border transition-all duration-300
                 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 scale-90 group-hover:scale-100
+                focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                 ${isDarkMode 
                   ? 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/20' 
                   : 'bg-white/40 border-white/40 text-slate-500 hover:text-slate-800 hover:bg-white/80'
@@ -143,6 +144,7 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                 absolute top-1/2 -translate-y-1/2 -right-12 z-30
                 p-2 rounded-full backdrop-blur-md border transition-all duration-300
                 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 scale-90 group-hover:scale-100
+                focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                 ${isDarkMode 
                   ? 'bg-white/5 border-white/10 text-white/50 hover:text-white hover:bg-white/20' 
                   : 'bg-white/40 border-white/40 text-slate-500 hover:text-slate-800 hover:bg-white/80'
@@ -231,7 +233,9 @@ export const InfoCarousel: React.FC<InfoCarouselProps> = ({ isDarkMode, activeMo
                <button
                  key={idx}
                  onClick={() => handleManualNav(idx)}
+                 aria-current={currentIndex === idx}
                  className={`
+                   relative after:absolute after:content-[''] after:-inset-x-1 after:-inset-y-3 focus-visible:opacity-100 focus-visible:outline-offset-2
                    transition-all duration-500 ease-out rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400
                    ${currentIndex === idx 
                      ? `w-5 h-1 ${isDarkMode ? 'bg-white/80 shadow-[0_0_8px_rgba(255,255,255,0.3)]' : 'bg-blue-600/80'} opacity-100` 

@@ -144,6 +144,7 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
   `;
 
   return (
+    <div role="dialog" aria-label="Atalhos">
     <GlassCard 
         isDarkMode={isDarkMode}
         className={`!p-0 w-[340px] max-h-[85vh] h-[520px] !rounded-[32px] origin-top-right overflow-hidden backdrop-blur-[40px] shadow-2xl border-opacity-100 ring-1 ring-white/10`}
@@ -158,7 +159,7 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
            
            <div className="relative group">
               <div className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${isDarkMode ? 'text-white/60 group-focus-within:text-white' : 'text-slate-500 group-focus-within:text-blue-500'}`}>
-                  <span className="material-symbols-outlined !text-[20px]">search</span>
+                  <span aria-hidden="true" className="material-symbols-outlined !text-[20px]">search</span>
               </div>
               <input 
                   type="text" 
@@ -166,16 +167,17 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
                   aria-label="Buscar atalho"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className={`w-full pl-10 pr-8 py-2.5 rounded-xl text-xs font-medium outline-none border transition-all backdrop-blur-md ${inputBg}`}
+                  className={`w-full pl-10 pr-10 py-2.5 rounded-xl text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-violet-400 border transition-all backdrop-blur-md ${inputBg}`}
                   autoFocus
               />
               {searchTerm && (
                   <button 
-                      onClick={() => setSearchTerm('')}
+                      type="button"
+                      onClick={(e) => { setSearchTerm(''); e.currentTarget.parentElement?.querySelector('input')?.focus(); }}
                       aria-label="Limpar busca"
-                      className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-black/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/20' : 'text-slate-400 hover:text-slate-700'}`}
+                      className={`absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 hover:bg-black/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/20' : 'text-slate-600 hover:text-slate-900'}`}
                   >
-                      <span className="material-symbols-outlined !text-[18px]">close</span>
+                      <span aria-hidden="true" className="material-symbols-outlined !text-[18px]">close</span>
                   </button>
               )}
            </div>
@@ -186,7 +188,7 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
           {filteredCategories.length > 0 ? (
               filteredCategories.map((category) => (
               <div key={category.title} className="mb-6 last:mb-2 animate-[fadeIn_0.3s_ease-out] px-2">
-                  <h4 className={`px-2 mb-3 text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 ${sectionTitleColor}`}>
+                  <h4 className={`px-2 mb-3 text-[11px] font-bold uppercase tracking-widest flex items-center gap-2 ${sectionTitleColor}`}>
                       {category.title}
                       <div className={`h-[1px] flex-1 ${isDarkMode ? 'bg-white/20' : 'bg-black/10'}`}></div>
                   </h4>
@@ -202,9 +204,9 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
               </div>
               ))
           ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center opacity-50 pb-10">
+              <div className="h-full flex flex-col items-center justify-center text-center opacity-80 pb-10">
                   <div className={`p-4 rounded-full mb-3 ${isDarkMode ? 'bg-white/10' : 'bg-black/10'}`}>
-                      <span className="material-symbols-outlined !text-[32px] opacity-50">search_off</span>
+                      <span aria-hidden="true" className="material-symbols-outlined !text-[32px] opacity-50">search_off</span>
                   </div>
                   <span className="text-xs font-medium">Nenhum atalho encontrado</span>
               </div>
@@ -217,5 +219,6 @@ export const AppsMenu: React.FC<AppsMenuProps> = ({ isDarkMode = true }) => {
         </div>
       </div>
     </GlassCard>
+    </div>
   );
 };

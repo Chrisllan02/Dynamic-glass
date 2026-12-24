@@ -5,10 +5,15 @@ type Send = (message: IslandMessage) => unknown;
 const EVENTS = ['play', 'pause', 'seeked', 'loadedmetadata', 'durationchange', 'ended', 'emptied', 'volumechange'];
 const NEXT_BUTTONS = '.ytp-next-button, ytmusic-player-bar .next-button, [data-testid="control-button-skip-forward"]';
 const PREV_BUTTONS = '.ytp-prev-button, ytmusic-player-bar .previous-button, [data-testid="control-button-skip-back"]';
+const PLAY_BUTTONS = '[data-testid="control-button-playpause"], .playControls__play';
+const RETRY_MS = 1500;
+const CHECK_MS = 3000;
 const ART_SIZE = 128;
 const MAX_ARTWORK = 60000;
 
 let active: HTMLMediaElement | null = null;
+let dropActive: (() => void) | null = null;
+let buttonToggled: (() => void) | null = null;
 
 function isEligible(element: HTMLMediaElement): boolean {
   if (element.muted || element.volume <= 0) return false;
@@ -30,9 +35,19 @@ export function perform(action: MediaAction, value?: number): void {
     else if (element) element.currentTime = 0;
     return;
   }
-  if (!element) return;
+  if (!element) {
+    const button = action === 'toggle' ? clickable(PLAY_BUTTONS) : null;
+    if (button) {
+      button.click();
+      buttonToggled?.();
+    }
+    return;
+  }
   if (action === 'toggle') {
-    if (element.paused) void element.play().catch(() => undefined);
+    if (!element.isConnected) {
+      element.pause();
+      dropActive?.();
+    } else if (element.paused) void element.play().catch(() => undefined);
     else element.pause();
   } else if (value !== undefined && Number.isFinite(value)) {
     element.currentTime = Math.max(0, value);
@@ -75,20 +90,121 @@ async function encodeArtwork(source: string): Promise<string | null> {
   }
 }
 
-export function startMediaReporter(send: Send): () => void {
+export interface MediaReporter {
+  stop: () => void;
+  resync: () => void;
+  audible: (audible: boolean) => void;
+}
+
+export function startMediaReporter(send: Send): MediaReporter {
   const cache = new Map<string, string | null>();
   let delayed: ReturnType<typeof setTimeout> | undefined;
   let observer: MutationObserver | null = null;
   let stopped = false;
   let reported = false;
   let version = 0;
+  let session: { playing: boolean; last: MediaReport | null } | null = null;
+  let audibleNow = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let check: ReturnType<typeof setInterval> | undefined;
+
+  const onDetached = (event: Event) => {
+    if (event.target instanceof HTMLMediaElement && !event.target.isConnected) onMedia(event);
+  };
+
+  const release = () => {
+    const element = active;
+    if (element) EVENTS.forEach((name) => element.removeEventListener(name, onDetached));
+    active = null;
+  };
+
+  const endSession = () => {
+    clearInterval(check);
+    clearTimeout(retry);
+    session = null;
+  };
+
+  const adopt = (element: HTMLMediaElement) => {
+    release();
+    endSession();
+    active = element;
+    EVENTS.forEach((name) => element.addEventListener(name, onDetached));
+  };
 
   const forget = () => {
-    active = null;
+    release();
+    endSession();
+    version += 1;
     observer?.disconnect();
     observer = null;
     if (reported) send({ type: 'media/clear' });
     reported = false;
+  };
+
+  const cover = async (): Promise<string | null> => {
+    const source = artworkSource();
+    if (!source) return null;
+    if (!cache.has(source)) {
+      const encoded = await encodeArtwork(source);
+      if (cache.size >= 20) cache.clear();
+      cache.set(source, encoded);
+    }
+    return cache.get(source) ?? null;
+  };
+
+  const names = () => {
+    const metadata = navigator.mediaSession?.metadata;
+    return {
+      title: (metadata?.title || document.title).slice(0, 200),
+      artist: (metadata?.artist || location.hostname.replace(/^www\./, '')).slice(0, 200),
+    };
+  };
+
+  const sessionReport = async (force = false) => {
+    if (stopped || !session) return;
+    const current = ++version;
+    const artwork = await cover();
+    if (stopped || current !== version || !session) return;
+    const { last, playing } = session;
+    const titled = Boolean(navigator.mediaSession?.metadata?.title);
+    if (!titled && !last) return;
+    const media: MediaReport = {
+      ...(titled || !last ? { ...names(), artwork } : last),
+      isPlaying: playing,
+      currentTime: 0,
+      duration: null,
+      canSkip: clickable(NEXT_BUTTONS) !== null,
+      canControl: clickable(PLAY_BUTTONS) !== null,
+    };
+    if (!force && JSON.stringify(media) === JSON.stringify(last)) return;
+    session.last = media;
+    reported = true;
+    send({ type: 'media/report', media });
+  };
+
+  const begin = () => {
+    if (stopped || session || !audibleNow || (active && !active.paused)) return;
+    if (!navigator.mediaSession?.metadata?.title) return;
+    release();
+    session = { playing: true, last: null };
+    watchTitle();
+    check = setInterval(() => void sessionReport(), CHECK_MS);
+    void sessionReport();
+  };
+
+  const audible = (value: boolean) => {
+    audibleNow = value;
+    clearTimeout(retry);
+    if (session) {
+      session.playing = value;
+      void sessionReport();
+    } else begin();
+    if (value) retry = setTimeout(() => (session ? void sessionReport() : begin()), RETRY_MS);
+  };
+
+  const resync = () => {
+    if (active && !active.paused && isEligible(active)) void report();
+    else if (session?.playing) void sessionReport(true);
   };
 
   const report = async () => {
@@ -98,26 +214,16 @@ export function startMediaReporter(send: Send): () => void {
     if (element.readyState === 0 && element.paused) return forget();
     if (!isEligible(element)) return forget();
     const current = ++version;
-    const source = artworkSource();
-    let artwork: string | null = null;
-    if (source) {
-      if (!cache.has(source)) {
-        const encoded = await encodeArtwork(source);
-        if (cache.size >= 20) cache.clear();
-        cache.set(source, encoded);
-      }
-      artwork = cache.get(source) ?? null;
-    }
+    const artwork = await cover();
     if (stopped || current !== version || active !== element) return;
-    const metadata = navigator.mediaSession?.metadata;
     const media: MediaReport = {
-      title: (metadata?.title || document.title).slice(0, 200),
-      artist: (metadata?.artist || location.hostname.replace(/^www\./, '')).slice(0, 200),
+      ...names(),
       artwork,
       isPlaying: !element.paused && !element.ended,
       currentTime: Number.isFinite(element.currentTime) ? element.currentTime : 0,
       duration: Number.isFinite(element.duration) ? element.duration : null,
       canSkip: clickable(NEXT_BUTTONS) !== null,
+      canControl: true,
     };
     reported = true;
     send({ type: 'media/report', media });
@@ -125,7 +231,7 @@ export function startMediaReporter(send: Send): () => void {
 
   const later = () => {
     clearTimeout(delayed);
-    delayed = setTimeout(() => void report(), 1500);
+    delayed = setTimeout(() => void (session ? sessionReport() : report()), 1500);
   };
 
   const watchTitle = () => {
@@ -149,7 +255,7 @@ export function startMediaReporter(send: Send): () => void {
     const playing = !element.paused && !element.ended;
     if (element !== active) {
       if (!playing || (event.type !== 'play' && active && !active.paused)) return;
-      active = element;
+      adopt(element);
     }
     watchTitle();
     void report();
@@ -165,16 +271,27 @@ export function startMediaReporter(send: Send): () => void {
     (element) => !element.paused && isEligible(element),
   );
   if (playingNow) {
-    active = playingNow;
+    adopt(playingNow);
     watchTitle();
     void report();
   }
 
-  return () => {
+  dropActive = forget;
+  buttonToggled = () => {
+    if (!session) return;
+    session.playing = !session.playing;
+    void sessionReport();
+  };
+
+  const stop = () => {
     EVENTS.forEach((name) => document.removeEventListener(name, onMedia, true));
     window.removeEventListener('pagehide', onHide);
     clearTimeout(delayed);
     forget();
     stopped = true;
+    dropActive = null;
+    buttonToggled = null;
   };
+
+  return { stop, resync, audible };
 }

@@ -144,6 +144,15 @@ export const FocusGoal: React.FC<FocusGoalProps> = ({ goal, setGoal, isDarkMode,
 
   useEffect(() => {
     const handleCommand = (e: any) => {
+        if (e.detail.type === 'timer-start-external') {
+            const title = e.detail.payload?.title;
+            if (!title) return;
+            const ms = timerRef.current.baseMinutes * 60000;
+            setGoal(title);
+            setIsEditing(false);
+            setIsCompleted(false);
+            apply({ ...timerRef.current, status: 'running', endsAt: Date.now() + ms, remainingMs: ms });
+        }
         if (e.detail.type === 'timer-toggle') {
             switchRunning();
             uiSounds.click();

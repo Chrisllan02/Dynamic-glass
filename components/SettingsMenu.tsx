@@ -48,6 +48,10 @@ const TABS: TabOption[] = ['general', 'visual', 'widgets', 'island', 'ia'];
 
 type TabOption = 'general' | 'visual' | 'widgets' | 'island' | 'ia';
 
+const TAB_LABELS: Record<TabOption, string> = { general: 'Geral', visual: 'Visual', widgets: 'Widgets', island: 'Ilha', ia: 'IA' };
+
+const MODULE_MODES = [['off', 'Desligado'], ['widget', 'Fixo'], ['carousel', 'Rodízio']] as const;
+
 const THEME_LABELS: Record<ThemeId, string> = {
   liquid: 'Liquid',
   default: 'Magma',
@@ -179,52 +183,71 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     tabActive: isDarkMode ? 'bg-white/20 text-white border-white/30' : 'bg-white text-blue-600 shadow-sm border-black/5',
   };
 
-  const ModuleToggle = ({ id, label }: { id: ModuleId, label: string }) => {
-    const mode = moduleConfig[id];
+  const renderSwitch = (label: string, checked: boolean, onClick: () => void) => (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onClick} className="h-8 w-12 shrink-0 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+      <span className={`block w-12 h-6 rounded-full relative transition-all ${checked ? 'bg-blue-500' : isDarkMode ? 'bg-white/25' : 'bg-slate-400'}`}>
+        <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${checked ? 'left-7' : 'left-1'}`}></span>
+      </span>
+    </button>
+  );
+
+  const renderModule = (id: ModuleId, label: string, modes: readonly string[] = ['off', 'widget', 'carousel']) => (
+    <div className={`flex items-center justify-between gap-2 py-2 border-b ${styles.divider}`}>
+      <span className={`text-xs font-medium ${styles.text}`}>{label}</span>
+      <div role="radiogroup" aria-label={label} className={`flex shrink-0 rounded-xl border p-0.5 ${styles.divider}`}>
+        {MODULE_MODES.filter(([mode]) => modes.includes(mode)).map(([mode, text]) => (
+          <label key={mode} className="cursor-pointer">
+            <input type="radio" name={`modo-${id}`} className="sr-only peer" checked={moduleConfig[id] === mode} onChange={() => { uiSounds.click(); setModuleConfig({ ...moduleConfig, [id]: mode }); }} />
+            <span className={`flex items-center h-8 px-2 rounded-lg text-[11px] font-semibold border peer-focus-visible:ring-2 peer-focus-visible:ring-violet-400 ${moduleConfig[id] === mode ? styles.tabActive : `border-transparent ${styles.textDim}`}`}>{text}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+
+  const renderIslandApp = (id: IslandAppId, label: string) => {
+    const isEnabled = islandConfig.enabledApps.includes(id);
     return (
-      <div className={`flex items-center justify-between py-3 border-b ${styles.divider}`}>
+      <div className={`flex items-center justify-between py-2 border-b ${styles.divider}`}>
         <span className={`text-xs font-medium ${styles.text}`}>{label}</span>
-        <div className="glass-radio-group scale-[0.8] origin-right">
-           <input type="radio" name={`glass-${id}`} id={`silver-${id}`} checked={mode === 'off'} onChange={() => { uiSounds.click(); setModuleConfig({...moduleConfig, [id]: 'off'}); }} />
-           <label htmlFor={`silver-${id}`}>Off</label>
-           <input type="radio" name={`glass-${id}`} id={`gold-${id}`} checked={mode === 'widget'} onChange={() => { uiSounds.click(); setModuleConfig({...moduleConfig, [id]: 'widget'}); }} />
-           <label htmlFor={`gold-${id}`}>Fix</label>
-           <input type="radio" name={`glass-${id}`} id={`platinum-${id}`} checked={mode === 'carousel'} onChange={() => { uiSounds.click(); setModuleConfig({...moduleConfig, [id]: 'carousel'}); }} />
-           <label htmlFor={`platinum-${id}`}>Roll</label>
-           <div className="glass-glider"></div>
-        </div>
+        {renderSwitch(label, isEnabled, () => {
+          uiSounds.click();
+          setIslandConfig({ ...islandConfig, enabledApps: isEnabled ? islandConfig.enabledApps.filter(app => app !== id) : [...islandConfig.enabledApps, id] });
+        })}
       </div>
     );
   };
 
-  const IslandAppToggle = ({ id, label }: { id: IslandAppId, label: string }) => {
-    const isEnabled = islandConfig.enabledApps.includes(id);
-    return (
-      <div className={`flex items-center justify-between py-3 border-b ${styles.divider}`}>
-        <span className={`text-xs font-medium ${styles.text}`}>{label}</span>
-        <button 
-          type="button"
-          role="switch"
-          aria-checked={isEnabled}
-          aria-label={label}
-          onClick={() => {
-            uiSounds.click();
-            const newEnabled = isEnabled 
-              ? islandConfig.enabledApps.filter(app => app !== id)
-              : [...islandConfig.enabledApps, id];
-            setIslandConfig({ ...islandConfig, enabledApps: newEnabled });
-          }}
-          className={`w-10 h-5 rounded-full transition-all relative ${isEnabled ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.3)]' : 'bg-white/10 border border-white/10'}`}
-        >
-          <div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all ${isEnabled ? 'left-5.5' : 'left-0.5'}`} style={{ left: isEnabled ? '22px' : '2px' }}></div>
-        </button>
-      </div>
-    );
+  const handleDialogKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !dialogRef.current) return;
+    const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex="0"]')).filter(el => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && !(el instanceof HTMLInputElement && el.type === 'radio' && !el.checked));
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const handleTabKeys = (e: React.KeyboardEvent) => {
+    const at = TABS.indexOf(activeTab);
+    const next = e.key === 'ArrowRight' ? (at + 1) % TABS.length
+      : e.key === 'ArrowLeft' ? (at + TABS.length - 1) % TABS.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? TABS.length - 1
+      : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setActiveTab(TABS[next]);
+    dialogRef.current?.querySelector<HTMLElement>(`#ajustes-aba-${TABS[next]}`)?.focus();
   };
 
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ajustes" tabIndex={-1} className="outline-none">
-    <GlassCard isDarkMode={isDarkMode} className="w-[420px] h-[640px] !p-0 overflow-hidden shadow-2xl backdrop-blur-[60px] border-white/20">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ajustes" tabIndex={-1} onKeyDown={handleDialogKeyDown} className="outline-none">
+    <GlassCard isDarkMode={isDarkMode} className="w-[420px] h-[640px] max-h-[calc(100vh-100px)] !p-0 overflow-hidden shadow-2xl backdrop-blur-[60px] border-white/20">
       <div className="flex flex-col h-full">
         <div className={`p-6 border-b ${styles.divider} bg-white/[0.03]`}>
           <div className="flex justify-between items-center mb-6">
@@ -236,51 +259,43 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               </button>
             </div>
           </div>
-          <div className="flex p-1 bg-black/20 rounded-2xl border border-white/5 overflow-x-auto hide-scrollbar">
+          <div role="tablist" aria-label="Seções dos ajustes" onKeyDown={handleTabKeys} className="flex p-1 bg-black/20 rounded-2xl border border-white/5">
             {TABS.map(t => (
-              <button key={t} onClick={() => setActiveTab(t)} className={`flex-1 min-w-[60px] py-2 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all ${activeTab === t ? styles.tabActive : styles.textDim}`}>
-                {t === 'general' ? 'Geral' : t === 'visual' ? 'Visual' : t === 'widgets' ? 'Widg' : t === 'ia' ? 'IA' : 'Ilha'}
+              <button key={t} type="button" role="tab" id={`ajustes-aba-${t}`} aria-selected={activeTab === t} aria-controls="ajustes-painel" tabIndex={activeTab === t ? 0 : -1} onClick={() => setActiveTab(t)} className={`flex-1 h-8 text-xs font-bold rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${activeTab === t ? styles.tabActive : `border-transparent ${styles.textDim}`}`}>
+                {TAB_LABELS[t]}
               </button>
             ))}
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-4 glass-scroll">
+        <div role="tabpanel" id="ajustes-painel" aria-labelledby={`ajustes-aba-${activeTab}`} tabIndex={0} className="flex-1 overflow-y-auto px-6 py-4 glass-scroll focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
           {activeTab === 'general' && (
             <div className="space-y-8 animate-[fadeIn_0.4s]">
               <div className="space-y-4">
-                 <label className={`text-[10px] font-bold uppercase tracking-widest ${styles.textDim}`}>Preferências</label>
+                 <h3 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim}`}>Preferências</h3>
                  
                  <div className={`flex items-center justify-between p-4 rounded-2xl bg-black/10 border ${styles.divider}`}>
                     <div className="flex flex-col">
                         <span className={`text-sm font-medium ${styles.text}`}>Sons da Interface</span>
-                        <span className={`text-[10px] ${styles.textDim}`}>Cliques e efeitos sonores</span>
+                        <span className={`text-[11px] ${styles.textDim}`}>Cliques e efeitos sonores</span>
                     </div>
-                    <div className="pr-2">
-                        <button role="switch" aria-checked={soundEnabled} aria-label="Sons da Interface" onClick={handleSoundToggle} className={`w-12 h-6 rounded-full transition-all relative ${soundEnabled ? 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.4)]' : 'bg-white/10'}`}>
-                            <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${soundEnabled ? 'left-7' : 'left-1'}`}></div>
-                        </button>
-                    </div>
+                    {renderSwitch('Sons da Interface', soundEnabled, handleSoundToggle)}
                  </div>
 
                  <div className={`flex items-center justify-between p-4 rounded-2xl bg-black/10 border ${styles.divider}`}>
                     <div className="flex flex-col">
                         <span className={`text-sm font-medium ${styles.text}`}>Atalhos Rápidos</span>
-                        <span className={`text-[10px] ${styles.textDim}`}>Exibir dock de links no centro</span>
+                        <span className={`text-[11px] ${styles.textDim}`}>Exibir dock de links no centro</span>
                     </div>
-                    <div className="pr-2">
-                        <button role="switch" aria-checked={showQuickLinks} aria-label="Atalhos Rápidos" onClick={() => { uiSounds.click(); setShowQuickLinks(!showQuickLinks); }} className={`w-12 h-6 rounded-full transition-all relative ${showQuickLinks ? 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.4)]' : 'bg-white/10'}`}>
-                            <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${showQuickLinks ? 'left-7' : 'left-1'}`}></div>
-                        </button>
-                    </div>
+                    {renderSwitch('Atalhos Rápidos', showQuickLinks, () => { uiSounds.click(); setShowQuickLinks(!showQuickLinks); })}
                  </div>
 
                  <div className={`flex items-center justify-between p-4 rounded-2xl bg-black/10 border ${styles.divider}`}>
                     <div className="flex flex-col">
                         <span className={`text-sm font-medium ${styles.text}`}>Guia de Usuário</span>
-                        <span className={`text-[10px] ${styles.textDim}`}>Reiniciar o tour interativo</span>
+                        <span className={`text-[11px] ${styles.textDim}`}>Reiniciar o tour interativo</span>
                     </div>
                     <div className="pr-2">
-                        <button onClick={onRestartTour} className={`px-4 py-2 rounded-xl text-[11px] font-bold uppercase bg-white/10 hover:bg-white/20 transition-all ${styles.text} border border-white/5`}>Iniciar</button>
+                        <button type="button" onClick={onRestartTour} className={`h-8 px-4 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 text-[11px] font-bold uppercase bg-white/10 hover:bg-white/20 transition-all ${styles.text} border border-white/5`}>Iniciar</button>
                     </div>
                  </div>
               </div>
@@ -306,13 +321,16 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           {activeTab === 'visual' && (
             <div className="space-y-8 animate-[fadeIn_0.4s]">
               <div className="space-y-4">
-                <label className={`text-[10px] font-bold uppercase tracking-widest ${styles.textDim}`}>Temas Líquidos</label>
+                <h3 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim}`}>Temas Líquidos</h3>
                 <div className="grid grid-cols-3 gap-y-4 gap-x-2">
                   {(['liquid', 'default', 'nordic', 'fresh', 'chroma', 'waves', 'minimal', 'holo', 'retro', 'book'] as ThemeId[]).map(t => (
                     <div key={t} className="flex flex-col items-center gap-1.5 group">
                       <button 
+                        type="button"
+                        aria-label={`Tema ${THEME_LABELS[t]}`}
+                        aria-pressed={currentTheme === t}
                         onClick={() => setTheme(t)} 
-                        className={`w-full aspect-[2.2/1] rounded-full border-2 transition-all relative overflow-hidden ${currentTheme === t ? 'border-blue-500 scale-105 shadow-[0_0_12px_rgba(59,130,246,0.4)]' : 'border-white/10 opacity-70 hover:opacity-100 hover:scale-105'}`}
+                        className={`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 w-full aspect-[2.2/1] rounded-full border-2 transition-all relative overflow-hidden ${currentTheme === t ? 'border-blue-500 scale-105 shadow-[0_0_12px_rgba(59,130,246,0.4)]' : 'border-white/10 opacity-80 hover:opacity-100 hover:scale-105'}`}
                       >
                         <div 
                           className="absolute inset-0 transition-transform duration-500 group-hover:scale-110 rounded-full" 
@@ -321,11 +339,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         <div className="absolute inset-0 rounded-full shadow-[inset_0_2px_4px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.2)] pointer-events-none" />
                         {currentTheme === t && (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-[1px] rounded-full">
-                                <span className="material-symbols-outlined text-white !text-[14px] font-bold">check</span>
+                                <span aria-hidden="true" className="material-symbols-outlined text-white !text-[14px] font-bold">check</span>
                             </div>
                         )}
                       </button>
-                      <span className={`text-[7px] font-bold uppercase tracking-tighter text-center leading-none transition-colors truncate w-full px-0.5 ${currentTheme === t ? 'text-blue-400' : styles.textDim}`}>{THEME_LABELS[t]}</span>
+                      <span className={`text-[11px] font-semibold text-center leading-tight transition-colors w-full ${currentTheme === t ? (isDarkMode ? 'text-blue-300' : 'text-blue-700') : styles.textDim}`}>{THEME_LABELS[t]}</span>
                     </div>
                   ))}
                 </div>
@@ -334,23 +352,28 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           )}
           {activeTab === 'widgets' && (
             <div className="space-y-4 animate-[fadeIn_0.4s]">
-              <label className={`text-[10px] font-bold uppercase tracking-widest ${styles.textDim} mb-2 block`}>Gerenciar Módulos</label>
+              <h3 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim} mb-2 block`}>Gerenciar Módulos</h3>
               <div className="space-y-1">
-                <ModuleToggle id="weather" label="Clima & Tempo" />
-                <ModuleToggle id="planner" label="Planejador Unificado" />
-                <ModuleToggle id="quote" label="Inspiração Diária" />
+                {renderModule('weather', 'Clima & Tempo')}
+                {renderModule('planner', 'Planejador Unificado')}
+                {renderModule('quote', 'Inspiração Diária')}
+                {renderModule('reminders', 'Lembretes', ['off', 'widget'])}
+                {renderModule('soundscapes', 'Sons')}
+                {renderModule('horoscope', 'Horóscopo')}
+                {renderModule('tech', 'Curiosidade')}
+                {renderModule('breathe', 'Respiração')}
               </div>
             </div>
           )}
           {activeTab === 'island' && (
             <div className="space-y-4 animate-[fadeIn_0.4s]">
-              <label className={`text-[10px] font-bold uppercase tracking-widest ${styles.textDim} mb-2 block`}>Configurar Ilha Dinâmica</label>
+              <h3 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim} mb-2 block`}>Configurar a ilha</h3>
               <div className="space-y-1">
-                <IslandAppToggle id="focus-timer" label="Timer de Foco" />
-                <IslandAppToggle id="calendar" label="Agenda" />
-                <IslandAppToggle id="calculator" label="Calculadora Rápida" />
-                <IslandAppToggle id="camera" label="Espelho (câmera)" />
-                <IslandAppToggle id="translate" label="Tradutor" />
+                {renderIslandApp('focus-timer', 'Timer de Foco')}
+                {renderIslandApp('calendar', 'Agenda')}
+                {renderIslandApp('calculator', 'Calculadora Rápida')}
+                {renderIslandApp('camera', 'Espelho (câmera)')}
+                {renderIslandApp('translate', 'Tradutor')}
               </div>
             </div>
           )}
@@ -358,7 +381,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <div className="space-y-6 animate-[fadeIn_0.4s]">
               <div className="p-5 rounded-3xl bg-blue-500/5 border border-blue-500/20 flex flex-col gap-4 text-center">
                  <div className="w-14 h-14 rounded-full bg-blue-600/20 flex items-center justify-center mx-auto">
-                    <span className="material-symbols-outlined !text-[28px] text-blue-400">key</span>
+                    <span aria-hidden="true" className="material-symbols-outlined !text-[28px] text-blue-400">key</span>
                  </div>
                  <div className="space-y-2">
                     <h3 className={`text-sm font-bold ${styles.text}`}>Chave de API do Gemini</h3>
@@ -370,11 +393,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                  {!showKeyInput ? (
                      <div className="flex items-center justify-between p-3 bg-black/20 rounded-xl border border-white/10">
                          <div className="flex flex-col items-start">
-                             <span className="text-[9px] uppercase font-bold text-green-400 tracking-widest">Chave Ativa</span>
-                             <span className="text-[10px] font-mono text-white/70">{savedKeyMasked}</span>
+                             <span className="text-[11px] uppercase font-bold text-green-400 tracking-widest">Chave Ativa</span>
+                             <span className={`text-[11px] font-mono ${styles.textDim}`}>{savedKeyMasked}</span>
                          </div>
-                         <button aria-label="Remover chave" onClick={handleClearApiKey} className="p-2 text-white/30 hover:text-red-400 transition-colors">
-                             <span className="material-symbols-outlined !text-[16px]">delete</span>
+                         <button type="button" aria-label="Remover chave" onClick={handleClearApiKey} className={`w-8 h-8 flex items-center justify-center rounded-full hover:text-red-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${styles.textDim}`}>
+                             <span aria-hidden="true" className="material-symbols-outlined !text-[16px]">delete</span>
                          </button>
                      </div>
                  ) : (
@@ -386,14 +409,14 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                 value={apiKeyInput}
                                 onChange={(e) => setApiKeyInput(e.target.value)}
                                 placeholder="Cole sua chave aqui..."
-                                className={`w-full pl-4 pr-10 py-3 rounded-xl outline-none text-xs font-mono transition-all ${styles.input}`}
+                                className={`w-full pl-4 pr-10 py-3 rounded-xl outline-none text-xs font-mono transition-all focus-visible:ring-2 focus-visible:ring-violet-400 ${styles.input}`}
                             />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-white/20 !text-[16px]">vpn_key</span>
+                            <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-white/20 !text-[16px]">vpn_key</span>
                         </div>
                         <button 
                             onClick={handleSaveApiKey}
                             disabled={!apiKeyInput.trim()}
-                            className={`w-full py-3 rounded-xl font-bold text-[10px] uppercase tracking-[0.1em] transition-all ${apiKeyInput.trim() ? 'bg-blue-600 text-white shadow-lg hover:bg-blue-500' : 'bg-white/5 text-white/20 cursor-not-allowed'}`}
+                            className={`w-full py-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 font-bold text-[11px] uppercase tracking-[0.1em] transition-all ${apiKeyInput.trim() ? 'bg-blue-600 text-white shadow-lg hover:bg-blue-500' : 'bg-white/10 text-white/60 cursor-not-allowed'}`}
                         >
                             Salvar Chave
                         </button>
@@ -402,16 +425,16 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                             href="https://aistudio.google.com/app/apikey" 
                             target="_blank" 
                             rel="noreferrer"
-                            className="text-[10px] font-bold text-blue-400 hover:underline flex items-center justify-center gap-1 mt-1"
+                            className={`min-h-[32px] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 text-[11px] font-bold hover:underline flex items-center justify-center gap-1 ${isDarkMode ? 'text-blue-300' : 'text-blue-700'}`}
                         >
-                            Obter chave no Google AI Studio <span className="material-symbols-outlined !text-[12px]">open_in_new</span>
+                            Obter chave no Google AI Studio <span aria-hidden="true" className="material-symbols-outlined !text-[12px]">open_in_new</span>
                         </a>
                      </div>
                  )}
               </div>
 
               <div className="p-4 rounded-2xl bg-black/10 border border-white/5 space-y-3">
-                  <h4 className={`text-[10px] font-bold uppercase tracking-widest ${styles.textDim}`}>Privacidade</h4>
+                  <h4 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim}`}>Privacidade</h4>
                   <ul className="space-y-2">
                       <li className="flex gap-2 text-[11px] leading-relaxed opacity-80">
                         <span className="text-blue-400">•</span>
@@ -420,7 +443,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                       <li className="flex gap-2 text-[11px] leading-relaxed opacity-80">
                         <span className="text-blue-400">•</span>
                         <span>
-                            Suas perguntas, os textos a traduzir e as tarefas enviadas ao coach vão para o Google (Gemini) usando a sua chave, só quando você usa esses recursos.
+                            Quando você usa um recurso de IA, enviamos ao Google Gemini só o necessário: a sua pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. Nada é enviado sem você clicar.
                         </span>
                       </li>
                   </ul>

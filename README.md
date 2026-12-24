@@ -31,7 +31,8 @@ aba com som ──► núcleo da extensão ──► armazenamento do navegador 
 
 - O núcleo é o único que altera os dados. As abas mandam pedidos, e cada pedido é conferido em `island/lib/validate.ts`.
 - O timer guarda a hora de término, não uma contagem. Por isso continua certo com a aba fechada.
-- A ilha fica isolada da página: o site não altera o visual dela nem lê o conteúdo.
+- A ilha fica isolada da página: o visual do site não a altera e o que é digitado nela não chega ao site.
+- Texto pessoal (título da mídia, item da agenda, relógio) usa sempre o componente `Private`, de `island/components/parts.tsx`. Texto comum dentro da ilha pode ser encontrado pelo site com `window.find()`.
 
 ## Regras para não ser recusada na loja
 

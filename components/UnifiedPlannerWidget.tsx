@@ -242,7 +242,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
           <button 
             onMouseEnter={() => setExpanded(true)}
             onClick={() => setExpanded(true)}
-            className="flex flex-col items-center justify-center h-full w-full gap-1 px-4 group hover:scale-105 transition-transform"
+            className="flex flex-col items-center justify-center h-full w-full gap-1 px-4 group hover:scale-105 transition-transform rounded-[20px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
           >
               <div className="relative w-12 h-12 flex items-center justify-center">
                   <svg className="w-full h-full -rotate-90">
@@ -292,12 +292,15 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                         </span>
                     </div>
                 </div>
-                <div 
-                    className={`ml-auto p-1 rounded-full hover:bg-white/10 transition-all duration-500 ${expanded ? 'rotate-180' : 'rotate-0'} ${textSecondary}`}
+                <button 
+                    type="button"
+                    aria-label={expanded ? 'Fechar planner' : 'Abrir planner'}
+                    aria-expanded={expanded}
+                    className={`ml-auto -mr-1 w-7 h-7 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 rounded-full hover:bg-white/10 transition-all duration-500 ${expanded ? 'rotate-180' : 'rotate-0'} ${textSecondary}`}
                     onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
                 >
                      <span className="material-symbols-outlined !text-[16px]">{expanded ? 'close' : 'expand_more'}</span>
-                </div>
+                </button>
             </div>
 
             <div className={`transition-all duration-[500ms] overflow-hidden border-t ${isDarkMode ? 'border-white/10' : 'border-black/5'} ${expanded ? 'max-h-[80vh] opacity-100' : 'max-h-0 opacity-0 border-t-0'}`}>
@@ -311,7 +314,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                             { id: 'notes', label: 'Notas', icon: 'edit_note' },
                             { id: 'history', label: 'Retrô', icon: 'monitoring' }
                         ].map((tab) => (
-                            <button key={tab.id} onClick={() => { setActiveTab(tab.id as TabType); uiSounds.click(); }} className={`flex-1 py-1 flex flex-col items-center gap-0 rounded-md transition-all ${activeTab === tab.id ? 'bg-white/15 text-white shadow border border-white/10' : 'opacity-40 hover:opacity-100 hover:bg-white/5'}`}>
+                            <button key={tab.id} onClick={() => { setActiveTab(tab.id as TabType); uiSounds.click(); }} aria-pressed={activeTab === tab.id} className={`flex-1 py-1 flex flex-col items-center gap-0 rounded-md transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${activeTab === tab.id ? 'bg-white/15 text-white shadow border border-white/10' : 'opacity-70 hover:opacity-100 hover:bg-white/5'}`}>
                                 <span className="material-symbols-outlined !text-[14px]">{tab.icon}</span>
                                 <span className="text-[11px] font-black uppercase tracking-tighter">{tab.label}</span>
                             </button>
@@ -324,12 +327,12 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                 <div className={`p-2.5 rounded-[16px] border transition-all shadow-sm ${isDarkMode ? 'bg-blue-500/10 border-blue-400/20' : 'bg-blue-50 border-blue-200'}`}>
                                     <div className="flex items-center justify-between mb-1.5">
                                         <div className="flex items-center gap-1.5"><span className="material-symbols-outlined !text-[12px] text-blue-400">psychology</span><span className="text-[11px] font-black uppercase tracking-wider opacity-70">Neural</span></div>
-                                        <button onClick={handleAiInsight} disabled={isAiThinking} className="px-1.5 py-0.5 bg-blue-500 text-white rounded-full text-[11px] font-black uppercase hover:bg-blue-400 transition-colors">{isAiThinking ? '...' : 'GERAR'}</button>
+                                        <button onClick={handleAiInsight} disabled={isAiThinking} className="min-h-[28px] px-2.5 -my-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 bg-blue-700 text-white rounded-full text-[11px] font-black uppercase hover:bg-blue-600 transition-colors">{isAiThinking ? '...' : 'GERAR'}</button>
                                     </div>
                                     <p className="text-[11px] leading-tight font-medium opacity-90">{aiInsight || "Foque no essencial hoje."}</p>
                                 </div>
                                 <div className="space-y-2">
-                                    <h4 className="text-[11px] font-black uppercase tracking-[0.1em] opacity-30 px-1">Top Prioridades</h4>
+                                    <h4 className="text-[11px] font-black uppercase tracking-[0.1em] opacity-60 px-1">Top Prioridades</h4>
                                     {pendingTasks.slice(0, 2).map(t => (
                                         <div key={t.id} className="group flex items-center gap-2 p-2 bg-white/5 rounded-[14px] border border-white/5 hover:bg-white/10 transition-all">
                                             <div className={`w-0.5 h-6 rounded-full ${PRIORITY_COLORS[t.priority || 'medium']}`}></div>
@@ -337,10 +340,10 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                                 <span className="text-[11px] font-bold truncate tracking-tight">{t.text}</span>
                                                 <span className="text-[11px] font-medium opacity-50 uppercase mt-0.5">{t.time || '--:--'} • {t.category}</span>
                                             </div>
-                                            <button onClick={() => startTaskFocus(t)} className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center hover:bg-blue-500 hover:text-white"><span className="material-symbols-outlined !text-[16px]">play_arrow</span></button>
+                                            <button aria-label={`Iniciar foco em ${t.text}`} title="Iniciar foco" onClick={() => startTaskFocus(t)} className="w-7 h-7 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 rounded-full bg-blue-500/20 text-blue-400 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center hover:bg-blue-500 hover:text-white"><span className="material-symbols-outlined !text-[16px]">play_arrow</span></button>
                                         </div>
                                     ))}
-                                    {pendingTasks.length === 0 && <div className="flex flex-col items-center py-4 gap-1 opacity-30 italic text-center"><span className="material-symbols-outlined !text-[24px]">check_circle</span><p className="text-[11px] font-bold">Agenda Vazia.</p></div>}
+                                    {pendingTasks.length === 0 && <div className="flex flex-col items-center py-4 gap-1 opacity-60 italic text-center"><span className="material-symbols-outlined !text-[24px]">check_circle</span><p className="text-[11px] font-bold">Agenda Vazia.</p></div>}
                                 </div>
                             </div>
                         )}
@@ -348,16 +351,17 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                         {activeTab === 'notes' && (
                             <div className="flex flex-col h-full animate-[fadeIn_0.3s]">
                                 <div className="flex justify-between items-center mb-2 px-1">
-                                    <span className="text-[11px] font-black uppercase opacity-40">Bloco de Notas</span>
+                                    <span className="text-[11px] font-black uppercase opacity-60">Bloco de Notas</span>
                                     <span className={`text-[11px] font-bold transition-colors ${noteStatus === 'saving' ? 'text-yellow-400' : 'text-green-400 opacity-0'}`}>
                                         {noteStatus === 'saving' ? 'Salvando...' : 'Salvo'}
                                     </span>
                                 </div>
                                 <textarea 
+                                    aria-label="Notas"
                                     value={noteContent}
                                     onChange={handleNoteChange}
                                     placeholder="Digite suas ideias..."
-                                    className={`w-full h-[200px] bg-white/5 rounded-[14px] p-3 text-xs leading-relaxed outline-none resize-none placeholder-white/20 border border-transparent focus:border-white/10 transition-all ${isDarkMode ? 'text-white' : 'text-slate-800'}`}
+                                    className={`w-full h-[200px] bg-white/5 rounded-[14px] p-3 text-xs leading-relaxed outline-none resize-none placeholder-white/60 border border-transparent focus:border-white/10 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${isDarkMode ? 'text-white' : 'text-slate-800'}`}
                                 />
                             </div>
                         )}
@@ -395,7 +399,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                             <div className="flex flex-col gap-2 animate-[fadeIn_0.3s]">
                                 <div className="px-1 mb-1">
                                     <div className="flex justify-between items-center mb-0.5 px-0.5">
-                                        <span className="text-[11px] font-black uppercase opacity-40">Progresso</span>
+                                        <span className="text-[11px] font-black uppercase opacity-60">Progresso</span>
                                         <span className="text-[11px] font-black text-blue-500">{Math.round(progressPercent)}%</span>
                                     </div>
                                     <div className="h-0.5 w-full bg-white/5 rounded-full overflow-hidden">
@@ -412,7 +416,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                         onDragEnd={handleDragEnd}
                                         className={`group flex items-center gap-2 p-2 rounded-[14px] border transition-all cursor-grab active:cursor-grabbing ${draggedTaskId === t.id ? 'opacity-30 scale-95 border-blue-500/50' : t.completed ? 'opacity-30 bg-black/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
                                     >
-                                        <button onClick={() => toggleTaskComplete(t.id)} className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-all ${t.completed ? 'bg-blue-500 border-blue-500' : 'border-white/20 hover:border-blue-400'}`}>
+                                        <button aria-label={`${t.completed ? 'Reabrir' : 'Concluir'} ${t.text}`} onClick={() => toggleTaskComplete(t.id)} className={`relative after:absolute after:content-[''] after:-inset-[7px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 w-3.5 h-3.5 rounded border flex items-center justify-center transition-all ${t.completed ? 'bg-blue-500 border-blue-500' : 'border-white/50 hover:border-blue-400'}`}>
                                             {t.completed && <span className="material-symbols-outlined !text-[11px] font-bold text-white">check</span>}
                                         </button>
                                         <div className="flex-1 flex flex-col min-w-0">
@@ -442,12 +446,12 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                             <div className="flex flex-col gap-2 animate-[fadeIn_0.3s]">
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between px-1">
-                                        <button onClick={() => setDisplayDate(new Date(displayDate.getFullYear(), displayDate.getMonth() - 1, 1))} className="p-0.5 hover:bg-white/10 rounded-full"><span className="material-symbols-outlined !text-[16px]">chevron_left</span></button>
+                                        <button onClick={() => setDisplayDate(new Date(displayDate.getFullYear(), displayDate.getMonth() - 1, 1))} aria-label="Mês anterior" className="w-7 h-7 -my-1 flex items-center justify-center hover:bg-white/10 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"><span className="material-symbols-outlined !text-[16px]">chevron_left</span></button>
                                         <span className="text-[11px] font-black uppercase tracking-[0.1em]">{monthNames[displayDate.getMonth()]}</span>
-                                        <button onClick={() => setDisplayDate(new Date(displayDate.getFullYear(), displayDate.getMonth() + 1, 1))} className="p-0.5 hover:bg-white/10 rounded-full"><span className="material-symbols-outlined !text-[16px]">chevron_right</span></button>
+                                        <button onClick={() => setDisplayDate(new Date(displayDate.getFullYear(), displayDate.getMonth() + 1, 1))} aria-label="Próximo mês" className="w-7 h-7 -my-1 flex items-center justify-center hover:bg-white/10 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"><span className="material-symbols-outlined !text-[16px]">chevron_right</span></button>
                                     </div>
                                     <div className="grid grid-cols-7 gap-0.5 text-center px-0.5">
-                                        {weekDays.map(d => <div key={d} className="text-[11px] font-black opacity-20">{d}</div>)}
+                                        {weekDays.map(d => <div key={d} className="text-[11px] font-black opacity-60">{d}</div>)}
                                         {Array.from({ length: firstDayOfMonth }).map((_, i) => <div key={`e-${i}`} />)}
                                         {Array.from({ length: daysInMonth }).map((_, i) => {
                                             const day = i + 1;
@@ -455,7 +459,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                             const isSel = day === selectedDate.getDate() && displayDate.getMonth() === selectedDate.getMonth();
                                             const hasEv = events[getDateKey(new Date(displayDate.getFullYear(), displayDate.getMonth(), day))]?.length > 0;
                                             return (
-                                                <button key={day} onClick={() => { setSelectedDate(new Date(displayDate.getFullYear(), displayDate.getMonth(), day)); uiSounds.click(); }} className={`relative w-7 h-7 rounded-lg text-[11px] flex items-center justify-center transition-all ${isToday ? 'bg-blue-600 text-white font-black shadow z-10' : isSel ? 'bg-white/20 border border-white/20 font-bold' : 'hover:bg-white/5'}`}>
+                                                <button key={day} onClick={() => { setSelectedDate(new Date(displayDate.getFullYear(), displayDate.getMonth(), day)); uiSounds.click(); }} aria-label={`${day} de ${monthNames[displayDate.getMonth()]}`} aria-pressed={isSel} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 relative w-7 h-7 rounded-lg text-[11px] flex items-center justify-center transition-all ${isToday ? 'bg-blue-600 text-white font-black shadow z-10' : isSel ? 'bg-white/20 border border-white/20 font-bold' : 'hover:bg-white/5'}`}>
                                                     {day}
                                                     {hasEv && <div className="absolute bottom-0.5 w-0.5 h-0.5 rounded-full bg-blue-400"></div>}
                                                 </button>
@@ -468,7 +472,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                                 <span className="material-symbols-outlined !text-[12px] text-blue-400">event</span>
                                                 <span className="truncate flex-1">{e.title}</span>
                                             </div>
-                                        )) || <div className="flex flex-col items-center py-2 opacity-30 italic text-[11px] font-bold">Livre.</div>}
+                                        )) || <div className="flex flex-col items-center py-2 opacity-60 italic text-[11px] font-bold">Livre.</div>}
                                     </div>
                                 </div>
                             </div>
@@ -480,10 +484,10 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                             <div className="flex flex-col gap-2 bg-black/10 p-2.5 rounded-[18px] border border-white/5">
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="flex flex-col gap-1">
-                                        <span className="text-[11px] font-black uppercase opacity-40 ml-0.5">Importância</span>
+                                        <span className="text-[11px] font-black uppercase opacity-60 ml-0.5">Importância</span>
                                         <div className="flex gap-1.5">
                                             {(['high', 'medium', 'low'] as Priority[]).map(p => (
-                                                <button key={p} onClick={() => { setSelectedPriority(p); uiSounds.click(); }} className={`w-7 h-7 rounded-full border transition-all flex items-center justify-center ${selectedPriority === p ? `border-white ${PRIORITY_COLORS[p]} shadow-sm` : 'border-white/10 opacity-30'}`}>
+                                                <button key={p} onClick={() => { setSelectedPriority(p); uiSounds.click(); }} aria-label={`Importância ${p === 'high' ? 'alta' : p === 'medium' ? 'média' : 'baixa'}`} aria-pressed={selectedPriority === p} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 w-7 h-7 rounded-full border transition-all flex items-center justify-center ${selectedPriority === p ? `border-white ${PRIORITY_COLORS[p]} shadow-sm` : 'border-white/40 opacity-50'}`}>
                                                     {selectedPriority === p && <span className="material-symbols-outlined !text-[12px] text-white font-bold">check</span>}
                                                 </button>
                                             ))}
@@ -491,13 +495,14 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                     </div>
                                     
                                     <div className="flex flex-col gap-1 flex-1">
-                                        <span className="text-[11px] font-black uppercase opacity-40 ml-0.5">Time-Box</span>
+                                        <span className="text-[11px] font-black uppercase opacity-60 ml-0.5">Time-Box</span>
                                         <div className="relative group">
                                             <input 
                                                 type="time" 
+                                                aria-label="Horário"
                                                 value={selectedTime} 
                                                 onChange={(e) => setSelectedTime(e.target.value)} 
-                                                className="h-7 w-full bg-white/5 border border-white/15 rounded-full px-2 text-[11px] outline-none text-white focus:border-blue-500 font-bold tabular-nums transition-all appearance-none" 
+                                                className="h-7 w-full bg-white/5 border border-white/15 rounded-full px-2 text-[11px] outline-none text-white focus:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 font-bold tabular-nums transition-all appearance-none" 
                                                 style={{ colorScheme: 'dark' }}
                                             />
                                             <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 opacity-30 pointer-events-none !text-[12px]">schedule</span>
@@ -506,12 +511,13 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                 </div>
 
                                 <div className="flex flex-col gap-1">
-                                    <span className="text-[11px] font-black uppercase opacity-40 ml-0.5">Tema</span>
+                                    <span className="text-[11px] font-black uppercase opacity-60 ml-0.5">Tema</span>
                                     <div className="relative group">
                                         <select 
+                                            aria-label="Tema"
                                             value={selectedCategory} 
                                             onChange={(e) => setSelectedCategory(e.target.value)} 
-                                            className="h-7 w-full bg-white/5 border border-white/15 rounded-full px-2 text-[11px] outline-none text-white focus:border-blue-500 font-bold appearance-none cursor-pointer"
+                                            className="h-7 w-full bg-white/5 border border-white/15 rounded-full px-2 text-[11px] outline-none text-white focus:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 font-bold appearance-none cursor-pointer"
                                         >
                                             {CATEGORIES.map(c => <option key={c.label} value={c.label} className="bg-[#121212] text-white">{c.emoji} {c.label}</option>)}
                                         </select>
@@ -525,14 +531,15 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
                                 <div className="relative flex-1">
                                     <input 
                                         type="text" 
+                                        aria-label={activeTab === 'calendar' ? 'Novo evento' : 'Novo objetivo'}
                                         value={inputValue} 
                                         onChange={(e) => setInputValue(e.target.value)} 
                                         placeholder={isListening ? "Gravando..." : activeTab === 'calendar' ? 'Novo Evento' : 'Objetivo...'} 
-                                        className={`w-full pl-3 pr-8 py-2 rounded-full text-[11px] font-bold outline-none transition-all ${isDarkMode ? 'bg-black/60 border-white/10 text-white placeholder-white/30' : 'bg-white border-black/5 text-slate-800 placeholder-slate-400'} focus:ring-1 focus:ring-blue-500/50 shadow-sm`} 
+                                        className={`w-full pl-3 pr-8 py-2 rounded-full text-[11px] font-bold outline-none transition-all ${isDarkMode ? 'bg-black/60 border-white/10 text-white placeholder-white/60' : 'bg-white border-black/5 text-slate-800 placeholder-slate-400'} focus:ring-1 focus:ring-blue-500/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 shadow-sm`} 
                                     />
-                                    <button type="button" onClick={startVoiceRecognition} className={`absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-full transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-white/40 hover:text-white'}`}><span className="material-symbols-outlined !text-[14px]">mic</span></button>
+                                    <button type="button" aria-label="Ditar por voz" title="Ditar por voz" onClick={startVoiceRecognition} className={`absolute right-0.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 rounded-full transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-white/70 hover:text-white'}`}><span className="material-symbols-outlined !text-[14px]">mic</span></button>
                                 </div>
-                                <button type="submit" disabled={!inputValue.trim()} className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-500 transition-all shadow-sm active:scale-95 disabled:opacity-30 flex-shrink-0"><span className="material-symbols-outlined !text-[18px] font-bold">add</span></button>
+                                <button type="submit" aria-label="Adicionar" title="Adicionar" disabled={!inputValue.trim()} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:outline-offset-2 w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-500 transition-all shadow-sm active:scale-95 disabled:opacity-30 flex-shrink-0"><span className="material-symbols-outlined !text-[18px] font-bold">add</span></button>
                             </form>
                         )}
                     </div>

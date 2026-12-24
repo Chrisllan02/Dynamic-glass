@@ -41,9 +41,7 @@ export const STORAGE_KEYS = {
   FOCUS_SUBTASKS: 'lumina_focus_subtasks',
   TIMER_STATE: 'lumina_timer_state_v1',
 
-  TOUR_COMPLETED: 'lumina_tour_completed_v2',
-  
-  LAST_ISLAND_APP: 'lumina_last_island_app'
+  TOUR_COMPLETED: 'lumina_tour_completed_v2'
 };
 
 const isExtension = typeof chrome !== 'undefined' && !!chrome.storage;
@@ -85,21 +83,46 @@ const write = (area: any, key: string, value: any): Promise<boolean> =>
         }
     });
 
+const MIGRATION_FLAG = 'lumina_migrated_v2';
+
+let migration: Promise<void> | null = null;
+
+const readMany = (area: any, keys: string[]): Promise<Record<string, any> | null> =>
+    new Promise((resolve) => {
+        try {
+            area.get(keys, (result: any) => resolve(chrome.runtime.lastError ? null : result || {}));
+        } catch {
+            resolve(null);
+        }
+    });
+
+const runMigration = async (): Promise<void> => {
+    const state = await readMany(chrome.storage.local, [MIGRATION_FLAG]);
+    if (!state || state[MIGRATION_FLAG]) return;
+    const moved = Object.values(STORAGE_KEYS).filter(k => !SYNC_KEYS.includes(k));
+    const synced = await readMany(chrome.storage.sync, moved);
+    if (!synced) return;
+    let complete = true;
+    for (const [key, value] of Object.entries(synced)) {
+        if (!(await write(chrome.storage.local, key, value))) complete = false;
+    }
+    if (complete) await write(chrome.storage.local, MIGRATION_FLAG, true);
+};
+
+const migrate = (): Promise<void> => (migration ??= runMigration());
+
+const queues: Record<string, Promise<unknown>> = {};
+
 export const storage = {
   get: async <T>(key: string): Promise<T | null> => {
     if (isExtension) {
+      await migrate();
       if (SYNC_KEYS.includes(key)) {
         const synced = await read(chrome.storage.sync, key);
         if (synced !== undefined) return synced as T;
-        const fallback = await read(chrome.storage.local, key);
-        return fallback !== undefined ? (fallback as T) : null;
       }
       const local = await read(chrome.storage.local, key);
-      if (local !== undefined) return local as T;
-      const old = await read(chrome.storage.sync, key);
-      if (old === undefined) return null;
-      if (await write(chrome.storage.local, key, old)) chrome.storage.sync.remove(key);
-      return old as T;
+      return local !== undefined ? (local as T) : null;
     }
     const item = localStorage.getItem(key);
     if (!item) return null;
@@ -112,6 +135,7 @@ export const storage = {
 
   set: async (key: string, value: any): Promise<void> => {
     if (isExtension) {
+      await migrate();
       if (SYNC_KEYS.includes(key)) {
         if (!(await write(chrome.storage.sync, key, value))) await write(chrome.storage.local, key, value);
       } else {
@@ -122,8 +146,22 @@ export const storage = {
     localStorage.setItem(key, JSON.stringify(value));
   },
 
+  update: <T>(key: string, change: (current: T | null) => T): Promise<T> => {
+    const run = async () => {
+      const next = change(await storage.get<T>(key));
+      await storage.set(key, next);
+      return next;
+    };
+    const locked = (): Promise<T> =>
+      typeof navigator !== 'undefined' && navigator.locks ? (navigator.locks.request(key, run) as Promise<T>) : run();
+    const result = (queues[key] ?? Promise.resolve()).then(locked, locked);
+    queues[key] = result.catch(() => undefined);
+    return result;
+  },
+
   remove: async (key: string): Promise<void> => {
     if (isExtension) {
+        await migrate();
         return new Promise((resolve) => {
             chrome.storage.sync.remove(key, () => {
                 chrome.storage.local.remove(key, resolve);
@@ -137,6 +175,7 @@ export const storage = {
 
   clear: async (): Promise<void> => {
     if (isExtension) {
+        await migrate();
         return new Promise((resolve) => {
             try {
                 chrome.storage.sync.clear(() => {
@@ -163,21 +202,5 @@ export const storage = {
         if (value !== null && value !== undefined) data[key] = value;
     }
     return JSON.stringify(data);
-  },
-
-  importAll: async (jsonString: string): Promise<boolean> => {
-      try {
-          const data = JSON.parse(jsonString);
-          if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-          const known: string[] = Object.values(STORAGE_KEYS);
-          for (const key of Object.keys(data)) {
-              if (key !== STORAGE_KEYS.USER_API_KEY && known.includes(key)) {
-                  await storage.set(key, data[key]);
-              }
-          }
-          return true;
-      } catch {
-          return false;
-      }
   }
 };

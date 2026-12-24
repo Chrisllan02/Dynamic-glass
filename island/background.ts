@@ -48,11 +48,23 @@ async function saveTimer(timer: TimerState): Promise<void> {
 
 const reconcileTimer = () => enqueue(async () => saveTimer(timers.reconcile(await readTimer(), Date.now())));
 
-const clearMedia = () => chrome.storage.session.remove(KEYS.media);
+const tell = (tabId: number, message: TabMessage) =>
+  chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => undefined);
+
+async function resyncOthers(except: number): Promise<void> {
+  for (const tab of await chrome.tabs.query({ discarded: false })) {
+    if (tab.id !== undefined && tab.id !== except) void tell(tab.id, { type: 'media/resync' });
+  }
+}
+
+async function clearMedia(tabId: number): Promise<void> {
+  await chrome.storage.session.remove(KEYS.media);
+  void resyncOthers(tabId).catch(() => undefined);
+}
 
 const clearMediaOfTab = (tabId: number) =>
   enqueue(async () => {
-    if ((await readMedia())?.tabId === tabId) await clearMedia();
+    if ((await readMedia())?.tabId === tabId) await clearMedia(tabId);
   });
 
 async function changeAgenda(change: (agenda: Agenda) => Agenda): Promise<boolean> {
@@ -114,7 +126,7 @@ async function handle(message: IslandMessage, sender: chrome.runtime.MessageSend
     case 'media/clear': {
       const current = await readMedia();
       if (!current || current.tabId !== sender.tab?.id) return false;
-      await clearMedia();
+      await clearMedia(current.tabId);
       return true;
     }
     case 'media/command': {
@@ -125,7 +137,7 @@ async function handle(message: IslandMessage, sender: chrome.runtime.MessageSend
         await chrome.tabs.sendMessage(current.tabId, perform, { frameId: 0 });
         return true;
       } catch {
-        await clearMedia();
+        await clearMedia(current.tabId);
         return false;
       }
     }
@@ -137,7 +149,7 @@ async function handle(message: IslandMessage, sender: chrome.runtime.MessageSend
         if (tab?.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
         return true;
       } catch {
-        await clearMedia();
+        await clearMedia(current.tabId);
         return false;
       }
     }
@@ -190,9 +202,10 @@ async function isSameDocument(tabId: number): Promise<boolean> {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.audible !== undefined) void tell(tabId, { type: 'media/audible', audible: info.audible });
   if (info.status !== 'loading') return;
   void enqueue(async () => {
     if ((await readMedia())?.tabId !== tabId) return;
-    if (!(await isSameDocument(tabId))) await clearMedia();
+    if (!(await isSameDocument(tabId))) await clearMedia(tabId);
   });
 });
