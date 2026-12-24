@@ -33,6 +33,19 @@ describe('migration from sync to local', () => {
     expect(await storage.get(KEY)).toEqual(['antigo']);
     expect(await storage.get('lumina_user_api_key_v1')).toBe('chave');
     expect(sync[KEY]).toEqual(['antigo']);
+    expect(local.lumina_user_api_key_v1).toBe('chave');
+    expect(sync).not.toHaveProperty('lumina_user_api_key_v1');
+  });
+
+  it('keeps the key in sync when the local copy fails', async () => {
+    sync.lumina_user_api_key_v1 = 'chave';
+    (globalThis as any).chrome.storage.local.set = (_: Data, done: () => void) => {
+      (globalThis as any).chrome.runtime.lastError = { message: 'cheio' };
+      done();
+      delete (globalThis as any).chrome.runtime.lastError;
+    };
+    await (await open()).get(KEY);
+    expect(sync.lumina_user_api_key_v1).toBe('chave');
   });
 
   it('keeps a value that exists only in local', async () => {
@@ -63,6 +76,13 @@ describe('migration from sync to local', () => {
     await storage.clear();
     expect(await storage.get(KEY)).toBeNull();
     expect(await (await open()).get(KEY)).toBeNull();
+  });
+});
+
+describe('weather mode', () => {
+  it('reads a saved rotation as fixed', async () => {
+    sync.lumina_module_config_v2 = { weather: 'carousel', tech: 'carousel' };
+    expect(await (await open()).get('lumina_module_config_v2')).toEqual({ weather: 'widget', tech: 'carousel' });
   });
 });
 

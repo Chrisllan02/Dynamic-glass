@@ -37,7 +37,7 @@ export const useAskAi = () => {
       const response = await getChatResponse(
         text,
         history,
-        'Você é o assistente da Ilha Dinâmica. Responda de forma extremamente concisa, direta e útil. Se estiver no modo de pesquisa, priorize fontes recentes.',
+        'Você é o assistente da nova aba. Responda de forma extremamente concisa, direta e útil. Se estiver no modo de pesquisa, priorize fontes recentes.',
         thinkingRef.current ? 'think' : 'search'
       );
       setMessages(prev => [...prev, { id: `${Date.now()}m`, role: 'model', text: response.text, timestamp: Date.now(), sources: response.sources }]);

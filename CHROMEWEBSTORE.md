@@ -128,14 +128,14 @@ O que você encontra ao abrir uma aba
 • Atalhos para os seus sites, na ordem que você quiser
 • Clima da cidade que você escolher
 • Barra de ferramentas com timer de foco, agenda, calculadora, tradutor e espelho
-• Widgets que você liga nos ajustes: planejador com agenda, tarefas e notas, lembretes, sons para concentração e frase do dia
+• Widgets que você liga nos ajustes: planejador com agenda, tarefas e notas, lembretes, sons para concentração, respiração, frase do dia, horóscopo e curiosidade (os dois últimos usam a IA)
 • Temas com fundos animados
 
 Recursos de IA, se você quiser
-Com a sua própria chave do Google Gemini, você pode fazer perguntas, traduzir textos e pedir um resumo do seu dia no planejador. Nada é enviado sem o seu clique, e sem a chave esses recursos ficam desligados.
+Com a sua própria chave do Google Gemini, você pode fazer perguntas, traduzir textos, pedir um resumo do seu dia no planejador e gerar horóscopo, curiosidade e frase do dia. Nada é enviado sem o seu clique, e sem a chave esses recursos ficam desligados.
 
 Privacidade
-Seus dados ficam no navegador. O clima só consulta a internet depois que você escolhe uma cidade ou permite a localização. Sem anúncios e sem medir o seu uso. Nos ajustes você pode exportar os seus dados (menos a chave do Gemini) ou apagar tudo.
+Seus dados ficam no navegador. O clima só consulta a internet depois que você escolhe uma cidade ou permite a localização; daí em diante, a previsão se atualiza sozinha. Sem anúncios e sem medir o seu uso. Nos ajustes você pode exportar os seus dados (menos a chave do Gemini) ou apagar tudo.
 
 Os atalhos para sites do Google são apenas links. Esta extensão não é do Google nem afiliada a ele.
 
@@ -149,7 +149,7 @@ Substituir a página de nova aba por um painel pessoal. Tudo o que ela oferece (
 | `storage` | Guarda no navegador o tema, o layout, os atalhos, as tarefas, as notas, a agenda e as demais preferências da nova aba. |
 | `search` | Envia o que a pessoa digitou no campo de busca da nova aba ao buscador padrão que ela escolheu no Chrome. |
 | `topSites` (opcional) | Pedida só quando a pessoa clica em "Importar sites mais visitados", para somar esses sites aos atalhos dela. É devolvida logo depois da importação. |
-| `bookmarks` (opcional) | Pedida só quando a pessoa clica em "Incluir meus favoritos na busca", para sugerir favoritos enquanto ela digita. |
+| `bookmarks` (opcional) | Pedida só quando a pessoa clica em "Incluir meus favoritos na busca", para sugerir favoritos enquanto ela digita. Pode ser desligada nos ajustes, que devolvem a permissão. |
 
 **Código remoto:** Não. Todo o código, as fontes e os fundos animados estão no pacote.
 
@@ -160,18 +160,18 @@ Substituir a página de nova aba por um painel pessoal. Tudo o que ela oferece (
 | Informações de identificação pessoal | Sim | Nome, opcional, usado só na saudação. Fica no aparelho. |
 | Informações de autenticação | Sim | Chave do Gemini informada pela pessoa. Fica no aparelho e só é enviada ao próprio Google, para usar a IA. |
 | Localização | Sim | Cidade escolhida ou coordenadas arredondadas, enviadas ao serviço de clima Open-Meteo. |
-| Histórico da Web | Sim | Sites mais visitados, lidos só quando a pessoa pede a importação. Ficam no aparelho. |
+| Histórico da Web | Sim | Sites mais visitados, lidos só quando a pessoa pede a importação, e favoritos, lidos só depois que ela autoriza, para sugerir na busca. Ficam no aparelho. |
 | Conteúdo do site | Não | A extensão não lê páginas. |
 
 A câmera do espelho e o microfone só ligam com um clique. A imagem não sai da página nem é gravada.
 
-Serviços externos chamados, sempre por ação da pessoa:
+Serviços externos chamados. A IA, a voz e a busca de cidade só com um clique da pessoa; a previsão do tempo, sozinha, depois que ela escolhe um local:
 
 | Serviço | Quando | O que recebe |
 |---|---|---|
 | `geocoding-api.open-meteo.com` | Ao procurar uma cidade | O nome digitado |
-| `api.open-meteo.com` | Com uma cidade escolhida ou a localização permitida | Coordenadas |
-| `generativelanguage.googleapis.com` | Ao clicar em um recurso de IA, com a própria chave | A pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. A chave vai no cabeçalho |
+| `api.open-meteo.com` | Ao abrir uma nova aba, no máximo a cada 30 minutos, depois que a pessoa escolhe uma cidade ou permite a localização, até ela remover o local | Coordenadas |
+| `generativelanguage.googleapis.com` | Ao clicar em um recurso de IA, com a própria chave | A pergunta e as últimas mensagens da mesma conversa, o texto a traduzir, o signo (no horóscopo) ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. A chave vai no cabeçalho |
 | Reconhecimento de fala do Chrome | Ao clicar no microfone da busca, do tradutor ou do planejador | O áudio, que pode ser processado pelo Google |
 
 Marque as três certificações: não vender dados, não usar para outra finalidade e não usar para análise de crédito.

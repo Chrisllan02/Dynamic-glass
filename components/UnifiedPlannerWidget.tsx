@@ -83,8 +83,14 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
     }
   }, []);
 
-  const saveTasks = (updated: TodoTask[]) => { setTasks(updated); storage.set(STORAGE_KEYS.TODO_TASKS, updated); };
-  const saveEvents = (updated: Record<string, CalendarEvent[]>) => { setEvents(updated); storage.set(STORAGE_KEYS.CALENDAR_EVENTS, updated); };
+  const saveTasks = (change: (current: TodoTask[]) => TodoTask[]) => {
+    setTasks(change);
+    storage.update<TodoTask[]>(STORAGE_KEYS.TODO_TASKS, current => change(current || [])).then(setTasks);
+  };
+  const saveEvents = (change: (current: Record<string, CalendarEvent[]>) => Record<string, CalendarEvent[]>) => {
+    setEvents(change);
+    storage.update<Record<string, CalendarEvent[]>>(STORAGE_KEYS.CALENDAR_EVENTS, current => change(current || {})).then(setEvents);
+  };
 
   useEffect(() => {
       const timer = setTimeout(() => {
@@ -145,7 +151,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
     if (activeTab === 'calendar') {
         const key = getDateKey(selectedDate);
         const newEvent: CalendarEvent = { id: Date.now().toString(), title: inputValue, date: key, completed: false };
-        saveEvents({ ...events, [key]: [...(events[key] || []), newEvent] });
+        saveEvents(current => ({ ...current, [key]: [...(current[key] || []), newEvent] }));
     } else {
         const newTask: TodoTask = { 
             id: Date.now().toString(), 
@@ -156,7 +162,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
             category: selectedCategory, 
             time: selectedTime || undefined 
         };
-        saveTasks([...tasks, newTask]);
+        saveTasks(current => [...current, newTask]);
     }
     setInputValue('');
   };
@@ -165,7 +171,7 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
       const task = tasks.find(t => t.id === id);
       const isNowCompleted = !task?.completed;
       if (isNowCompleted) uiSounds.success(); else uiSounds.click();
-      saveTasks(tasks.map(t => t.id === id ? { ...t, completed: isNowCompleted, completedAt: isNowCompleted ? Date.now() : undefined } : t));
+      saveTasks(current => current.map(t => t.id === id ? { ...t, completed: isNowCompleted, completedAt: isNowCompleted ? Date.now() : undefined } : t));
   };
 
   const startTaskFocus = (task: TodoTask) => {
@@ -228,10 +234,13 @@ export const UnifiedPlannerWidget: React.FC<UnifiedPlannerWidgetProps> = ({ isDa
 
   const handleDragEnd = () => {
     if (isDraggingOverDelete && draggedTaskId) {
-        saveTasks(tasks.filter(t => t.id !== draggedTaskId));
+        const removedId = draggedTaskId;
+        saveTasks(current => current.filter(t => t.id !== removedId));
         uiSounds.error();
     } else {
-        saveTasks(tasks);
+        const order = tasks.map(t => t.id);
+        const position = (id: string) => (order.indexOf(id) + 1) || order.length + 1;
+        saveTasks(current => [...current].sort((a, b) => position(a.id) - position(b.id)));
     }
     setDraggedTaskId(null);
     setIsDraggingOverDelete(false);

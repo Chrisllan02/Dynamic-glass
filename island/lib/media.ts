@@ -23,6 +23,27 @@ function isEligible(element: HTMLMediaElement): boolean {
 
 const clickable = (selector: string): HTMLElement | null => document.querySelector<HTMLElement>(selector);
 
+function shadowOf(element: Element): ShadowRoot | null {
+  if (element.shadowRoot) return element.shadowRoot;
+  if (!(element instanceof HTMLElement)) return null;
+  try {
+    return chrome.dom?.openOrClosedShadowRoot(element) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function findPlaying(root: Document | ShadowRoot): HTMLMediaElement | null {
+  for (const element of root.querySelectorAll('*')) {
+    if (element.localName === 'dynamic-glass-island') continue;
+    if (element instanceof HTMLMediaElement && !element.paused && !element.ended && isEligible(element)) return element;
+    const shadow = shadowOf(element);
+    const found = shadow && findPlaying(shadow);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function perform(action: MediaAction, value?: number): void {
   const element = active;
   if (action === 'next') {
@@ -109,7 +130,9 @@ export function startMediaReporter(send: Send): MediaReporter {
   let check: ReturnType<typeof setInterval> | undefined;
 
   const onDetached = (event: Event) => {
-    if (event.target instanceof HTMLMediaElement && !event.target.isConnected) onMedia(event);
+    const element = event.target;
+    if (!(element instanceof HTMLMediaElement)) return;
+    if (!element.isConnected || element.getRootNode() instanceof ShadowRoot) onMedia(event);
   };
 
   const release = () => {
@@ -192,14 +215,31 @@ export function startMediaReporter(send: Send): MediaReporter {
     void sessionReport();
   };
 
+  const discover = (): boolean => {
+    if (stopped || (active && !active.paused)) return false;
+    const element = findPlaying(document);
+    if (!element) return false;
+    adopt(element);
+    watchTitle();
+    void report();
+    later();
+    return true;
+  };
+
   const audible = (value: boolean) => {
     audibleNow = value;
     clearTimeout(retry);
+    if (value && discover()) return;
     if (session) {
       session.playing = value;
       void sessionReport();
     } else begin();
-    if (value) retry = setTimeout(() => (session ? void sessionReport() : begin()), RETRY_MS);
+    if (!value) return;
+    retry = setTimeout(() => {
+      if (discover()) return;
+      if (session) void sessionReport();
+      else begin();
+    }, RETRY_MS);
   };
 
   const resync = () => {

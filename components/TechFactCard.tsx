@@ -55,7 +55,7 @@ export const TechFactCard: React.FC<TechFactCardProps> = ({ isDarkMode }) => {
         <div className="w-full px-4 text-center flex flex-col items-center justify-center h-full gap-2">
            <div className="flex items-center gap-2 flex-shrink-0">
              <span className={`text-[11px] font-bold uppercase tracking-widest ${accentColor}`}>
-               Trivia{data ? ` • ${data.category}` : ''}
+               Curiosidade{data ? ` • ${data.category}` : ''}
              </span>
            </div>
            

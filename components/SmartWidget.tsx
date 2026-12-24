@@ -66,8 +66,8 @@ export const SmartWidget: React.FC<SmartWidgetProps> = ({ id, isDarkMode, mode, 
     switch (id) {
       case 'quote': return 'Inspiração';
       case 'horoscope': return 'Horóscopo';
-      case 'tech': return 'Trivia';
-      case 'breathe': return 'Respirar';
+      case 'tech': return 'Curiosidade';
+      case 'breathe': return 'Respiração';
       case 'soundscapes': return 'Sons';
       case 'planner': return 'Planejador';
       default: return '';

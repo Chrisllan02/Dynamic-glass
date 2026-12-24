@@ -354,7 +354,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <div className="space-y-4 animate-[fadeIn_0.4s]">
               <h3 className={`text-[11px] font-bold uppercase tracking-widest ${styles.textDim} mb-2 block`}>Gerenciar Módulos</h3>
               <div className="space-y-1">
-                {renderModule('weather', 'Clima & Tempo')}
+                {renderModule('weather', 'Clima & Tempo', ['off', 'widget'])}
                 {renderModule('planner', 'Planejador Unificado')}
                 {renderModule('quote', 'Inspiração Diária')}
                 {renderModule('reminders', 'Lembretes', ['off', 'widget'])}
@@ -443,7 +443,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                       <li className="flex gap-2 text-[11px] leading-relaxed opacity-80">
                         <span className="text-blue-400">•</span>
                         <span>
-                            Quando você usa um recurso de IA, enviamos ao Google Gemini só o necessário: a sua pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. Nada é enviado sem você clicar.
+                            Quando você clica em um recurso de IA, enviamos ao Google Gemini só o necessário: a sua pergunta, o texto a traduzir, o signo (no horóscopo) ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas. Nada é enviado sem você clicar.
                         </span>
                       </li>
                   </ul>

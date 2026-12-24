@@ -83,6 +83,23 @@ const write = (area: any, key: string, value: any): Promise<boolean> =>
         }
     });
 
+const erase = (area: any, key: string): Promise<void> =>
+    new Promise((resolve) => {
+        try {
+            area.remove(key, () => {
+                void chrome.runtime.lastError;
+                resolve();
+            });
+        } catch {
+            resolve();
+        }
+    });
+
+const fixModes = <T>(key: string, value: T): T => {
+    const config = value as any;
+    return key === STORAGE_KEYS.MODULE_CONFIG && config?.weather === 'carousel' ? { ...config, weather: 'widget' } : value;
+};
+
 const MIGRATION_FLAG = 'lumina_migrated_v2';
 
 let migration: Promise<void> | null = null;
@@ -105,6 +122,7 @@ const runMigration = async (): Promise<void> => {
     let complete = true;
     for (const [key, value] of Object.entries(synced)) {
         if (!(await write(chrome.storage.local, key, value))) complete = false;
+        else if (key === STORAGE_KEYS.USER_API_KEY) await erase(chrome.storage.sync, key);
     }
     if (complete) await write(chrome.storage.local, MIGRATION_FLAG, true);
 };
@@ -119,15 +137,15 @@ export const storage = {
       await migrate();
       if (SYNC_KEYS.includes(key)) {
         const synced = await read(chrome.storage.sync, key);
-        if (synced !== undefined) return synced as T;
+        if (synced !== undefined) return fixModes(key, synced as T);
       }
       const local = await read(chrome.storage.local, key);
-      return local !== undefined ? (local as T) : null;
+      return local !== undefined ? fixModes(key, local as T) : null;
     }
     const item = localStorage.getItem(key);
     if (!item) return null;
     try {
-      return JSON.parse(item) as T;
+      return fixModes(key, JSON.parse(item) as T);
     } catch {
       return item as unknown as T;
     }

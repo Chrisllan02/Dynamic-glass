@@ -2,7 +2,7 @@
 
 Atualizada em 24 de dezembro de 2026.
 
-Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e **Dynamic Glass Nova Aba**. Nenhuma delas tem servidor próprio, anúncios ou medição de uso, e os seus dados não são vendidos. A Ilha não envia nada para fora do navegador. A Nova Aba envia só o que está na tabela dela, e só quando você usa o recurso.
+Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e **Dynamic Glass Nova Aba**. Nenhuma delas tem servidor próprio, anúncios ou medição de uso, e os seus dados não são vendidos. A Ilha não envia os seus dados para fora do navegador. A Nova Aba envia só o que está na tabela dela, e só depois que você usa o recurso.
 
 ## Dynamic Glass Ilha
 
@@ -17,7 +17,7 @@ Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e
 | Preferências, sites ocultados, timer e agenda | Neste navegador | Até você apagar ou desinstalar |
 | Mídia tocando (ou o título da página e o endereço do site) | Memória do navegador | Até a aba fechar ou o Chrome ser encerrado |
 
-**O que envia para fora.** Nada.
+**O que envia para fora.** Nenhum dado seu. Para mostrar a capa da mídia, ela baixa a imagem do endereço informado pelo próprio site que está tocando, sem cookies.
 
 **Por que pede acesso a todos os sites.** Para mostrar a ilha na página em que você estiver e saber quando há algo tocando em uma aba.
 
@@ -25,18 +25,18 @@ Esta política vale para as duas extensões do projeto: **Dynamic Glass Ilha** e
 
 **O que faz.** Substitui a página de nova aba por um painel com relógio, busca, atalhos, agenda e clima.
 
-**O que guarda.** Nome (opcional), atalhos, tarefas, notas, lembretes, agenda, local do clima e a chave do Gemini ficam só neste aparelho. Preferências de aparência podem ser sincronizadas pela sua conta do Chrome.
+**O que guarda.** Nome (opcional), atalhos, tarefas, notas, lembretes, agenda, local do clima, signo do horóscopo e a chave do Gemini ficam só neste aparelho. Preferências de aparência podem ser sincronizadas pela sua conta do Chrome.
 
-**O que envia para fora, e só quando você usa.**
+**O que envia para fora, e só depois que você usa.**
 
 | Quando | Para onde | O que vai |
 |---|---|---|
-| Você procura uma cidade ou permite a localização | Open-Meteo | O nome da cidade ou as coordenadas arredondadas para cerca de 1 km |
-| Você clica em um recurso de IA, com a sua chave | Google Gemini | A sua pergunta, o texto a traduzir ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas, além da sua chave |
+| Você procura uma cidade ou permite a localização. Depois disso, a previsão se atualiza sozinha ao abrir uma nova aba, no máximo a cada 30 minutos, até você remover o local | Open-Meteo | O nome da cidade ou as coordenadas arredondadas para cerca de 1 km |
+| Você clica em um recurso de IA, com a sua chave | Google Gemini | A sua pergunta e as últimas mensagens da mesma conversa, o texto a traduzir, o signo (no horóscopo) ou, no planejador, as tarefas, os títulos dos eventos do dia e a quantidade de tarefas concluídas, além da sua chave |
 | Você faz uma busca | O buscador escolhido no Chrome | O que você digitou |
 | Você clica no microfone da busca, do tradutor ou do planejador | Reconhecimento de fala do Chrome | O áudio, que pode ser processado pelo Google |
 
-**Permissões opcionais.** Os sites mais visitados e os favoritos só são lidos depois que você clica e autoriza. A câmera do espelho só liga com o seu clique, sem áudio, e a imagem não é gravada nem enviada.
+**Permissões opcionais.** Os sites mais visitados e os favoritos só são lidos depois que você clica e autoriza. O uso dos favoritos pode ser desligado nos ajustes. A câmera do espelho só liga com o seu clique, sem áudio, e a imagem não é gravada nem enviada.
 
 ## Como apagar os seus dados
 
